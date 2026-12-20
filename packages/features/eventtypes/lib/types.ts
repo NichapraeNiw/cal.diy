@@ -186,6 +186,8 @@ export type FormValues = {
   maxActiveBookingPerBookerOfferReschedule: boolean;
   enablePerHostLocations: boolean;
   requiresCancellationReason?: CancellationReasonRequirement | null;
+  price?: number;
+  currency?: string;
 };
 
 export type LocationFormValues = Pick<FormValues, "id" | "locations" | "bookingFields" | "seatsPerTimeSlot">;

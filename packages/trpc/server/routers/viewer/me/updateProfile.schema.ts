@@ -1,16 +1,18 @@
 import { FULL_NAME_LENGTH_MAX_LIMIT } from "@calcom/lib/constants";
 import { timeZoneSchema } from "@calcom/lib/dayjs/timeZone.schema";
-import { bookerLayouts, userMetadata } from "@calcom/prisma/zod-utils";
+import { bookerLayouts, profileThemeSchema, userMetadata } from "@calcom/prisma/zod-utils";
 import { z } from "zod";
 
 export type TUpdateUserMetadataAllowedKeys = {
   sessionTimeout?: number;
   defaultBookerLayouts?: z.infer<typeof bookerLayouts>;
+  profileTheme?: z.infer<typeof profileThemeSchema>;
 };
 
 export const updateUserMetadataAllowedKeys: z.ZodType<TUpdateUserMetadataAllowedKeys> = z.object({
   sessionTimeout: z.number().optional(), // Minutes
   defaultBookerLayouts: bookerLayouts.optional(),
+  profileTheme: profileThemeSchema.optional(),
 });
 
 export type TUpdateProfileInputSchemaInput = {

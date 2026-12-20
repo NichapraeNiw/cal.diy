@@ -13,8 +13,13 @@ import { createBooking } from "@calcom/features/bookings/lib/create-booking";
 import { createRecurringBooking } from "@calcom/features/bookings/lib/create-recurring-booking";
 import type { GetBookingType } from "@calcom/features/bookings/lib/get-booking";
 import type { BookerEvent, BookingResponse } from "@calcom/features/bookings/types";
+import {
+  getServiceOptionByKey,
+  getServiceOptionDuration,
+} from "@calcom/features/eventtypes/lib/serviceOptions";
 import { getFullName } from "@calcom/features/form-builder/utils";
 import { ErrorCode } from "@calcom/lib/errorCodes";
+import { useCompatSearchParams } from "@calcom/lib/hooks/useCompatSearchParams";
 import { useLocale } from "@calcom/lib/hooks/useLocale";
 import { BookingStatus } from "@calcom/prisma/enums";
 import { useMutation } from "@tanstack/react-query";
@@ -124,10 +129,14 @@ export const useBookings = ({ event, hashedLink, bookingForm, metadata, isBookin
   );
   const timeslot = useBookerStoreContext((state) => state.selectedTimeslot);
   const { t } = useLocale();
+  const searchParams = useCompatSearchParams();
   const bookingSuccessRedirect = useBookingSuccessRedirect();
   const bookerFormErrorRef = useRef<HTMLDivElement>(null);
 
   const duration = useBookerStoreContext((state) => state.selectedDuration);
+  const selectedServiceOptionDuration = getServiceOptionDuration(
+    getServiceOptionByKey(event.data?.metadata?.serviceOptions, searchParams?.get("option"))
+  );
 
   const isRescheduling = !!rescheduleUid && !!bookingData;
 
@@ -187,11 +196,13 @@ export const useBookings = ({ event, hashedLink, bookingForm, metadata, isBookin
         ? event.data?.subsetOfHosts.map((host) => host.user)
         : event.data?.subsetOfUsers;
 
-      const validDuration = event.data?.isDynamic
-        ? duration || event.data?.length
-        : duration && event.data?.metadata?.multipleDuration?.includes(duration)
-          ? duration
-          : event.data?.length;
+      const validDuration =
+        selectedServiceOptionDuration ??
+        (event.data?.isDynamic
+          ? duration || event.data?.length
+          : duration && event.data?.metadata?.multipleDuration?.includes(duration)
+            ? duration
+            : event.data?.length);
 
       if (isRescheduling) {
         sdkActionManager?.fire("rescheduleBookingSuccessful", {

@@ -2,6 +2,7 @@ import { encode } from "node:querystring";
 import { getUsernameList } from "@calcom/features/eventtypes/lib/defaultEvents";
 import { getEventTypesPublic } from "@calcom/features/eventtypes/lib/getEventTypesPublic";
 import { getBrandingForUser } from "@calcom/features/profile/lib/getBranding";
+import { resolveProfileTheme } from "@calcom/features/profile/lib/profileTheme";
 import { UserRepository } from "@calcom/features/users/repositories/UserRepository";
 import { DEFAULT_DARK_BRAND_COLOR, DEFAULT_LIGHT_BRAND_COLOR } from "@calcom/lib/constants";
 import { getUserAvatarUrl } from "@calcom/lib/getAvatarUrl";
@@ -13,6 +14,7 @@ import { prisma } from "@calcom/prisma";
 import type { EventType, User } from "@calcom/prisma/client";
 import { RedirectType } from "@calcom/prisma/enums";
 import type { EventTypeMetaDataSchema } from "@calcom/prisma/zod-utils";
+import { userMetadata } from "@calcom/prisma/zod-utils";
 import type { UserProfile } from "@calcom/types/UserProfile";
 import { handleOrgRedirect } from "@lib/handleOrgRedirect";
 import type { EmbedProps } from "app/WithEmbedSSR";
@@ -44,6 +46,7 @@ type UserPageProps = {
   themeBasis: string | null;
   markdownStrippedBio: string;
   safeBio: string;
+  profileTheme: ReturnType<typeof resolveProfileTheme>;
   entity: {
     logoUrl?: string | null;
     considerUnpublished: boolean;
@@ -53,6 +56,7 @@ type UserPageProps = {
   };
   eventTypes: ({
     descriptionAsSafeHTML: string;
+    eventTypeImageUrl: string | null;
     metadata: z.infer<typeof EventTypeMetaDataSchema>;
   } & Pick<
     EventType,
@@ -180,6 +184,10 @@ export const getServerSideProps: GetServerSideProps<UserPageProps> = async (cont
   }
 
   const safeBio = markdownToSafeHTML(user.bio) || "";
+  const parsedUserMetadata = userMetadata.safeParse(user.metadata);
+  const profileTheme = resolveProfileTheme(
+    parsedUserMetadata.success ? parsedUserMetadata.data?.profileTheme : undefined
+  );
 
   const markdownStrippedBio = stripMarkdown(user?.bio || "");
   const org = usersInOrgContext[0].profile.organization;
@@ -203,6 +211,7 @@ export const getServerSideProps: GetServerSideProps<UserPageProps> = async (cont
       eventTypes,
       safeBio,
       profile,
+      profileTheme,
       // Dynamic group has no theme preference right now. It uses system theme.
       themeBasis: user.username,
       markdownStrippedBio,

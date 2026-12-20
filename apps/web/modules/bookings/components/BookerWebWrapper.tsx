@@ -14,6 +14,10 @@ import { useBookingForm } from "@calcom/features/bookings/Booker/hooks/useBookin
 import { useInitializeBookerStore } from "@calcom/features/bookings/Booker/store";
 import { useBrandColors } from "@calcom/features/bookings/Booker/utils/use-brand-colors";
 import type { getPublicEvent } from "@calcom/features/eventtypes/lib/getPublicEvent";
+import {
+  getServiceOptionByKey,
+  getServiceOptionDuration,
+} from "@calcom/features/eventtypes/lib/serviceOptions";
 import { DEFAULT_DARK_BRAND_COLOR, DEFAULT_LIGHT_BRAND_COLOR, WEBAPP_URL } from "@calcom/lib/constants";
 import { useRouterQuery } from "@calcom/lib/hooks/useRouterQuery";
 import { localStorage } from "@calcom/lib/webstorage";
@@ -56,7 +60,11 @@ const BookerWebWrapperComponent = (props: BookerWebWrapperAtomProps): JSX.Elemen
     : clientFetchedEvent;
 
   const bookerLayout = useBookerLayout(event.data?.profile?.bookerLayouts);
+  const selectedServiceOptionDuration = getServiceOptionDuration(
+    getServiceOptionByKey(event.data?.metadata?.serviceOptions, searchParams?.get("option"))
+  );
   const selectedDate = useBookerStoreContext((state) => state.selectedDate);
+  const setSelectedDuration = useBookerStoreContext((state) => state.setSelectedDuration);
   const isRedirect = searchParams?.get("redirected") === "true" || false;
   const fromUserNameRedirected = searchParams?.get("username") || "";
   const rescheduleUid =
@@ -91,6 +99,12 @@ const BookerWebWrapperComponent = (props: BookerWebWrapperAtomProps): JSX.Elemen
     org: props.entity.orgSlug,
     timezone,
   });
+
+  useEffect(() => {
+    if (selectedServiceOptionDuration) {
+      setSelectedDuration(selectedServiceOptionDuration);
+    }
+  }, [selectedServiceOptionDuration, setSelectedDuration]);
 
   const [dayCount] = useBookerStoreContext((state) => [state.dayCount, state.setDayCount], shallow);
 
@@ -133,7 +147,9 @@ const BookerWebWrapperComponent = (props: BookerWebWrapperAtomProps): JSX.Elemen
     onVerifyEmail: bookerForm.beforeVerifyEmail,
     eventTypeId: event?.data?.id,
   });
-  const slots = useSlots(event?.data ? { id: event.data.id, length: event.data.length } : null);
+  const slots = useSlots(
+    event?.data ? { id: event.data.id, length: selectedServiceOptionDuration ?? event.data.length } : null
+  );
 
   const isEmbed = useIsEmbed();
 

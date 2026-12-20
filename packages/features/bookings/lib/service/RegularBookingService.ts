@@ -37,6 +37,11 @@ import {
 } from "@calcom/features/eventtypes/di/EventTypeService.container";
 import { getUsernameList } from "@calcom/features/eventtypes/lib/defaultEvents";
 import { getEventName, updateHostInEventName } from "@calcom/features/eventtypes/lib/eventNaming";
+import {
+  getServiceOptionByKey,
+  getServiceOptionDuration,
+  getServiceOptionPrice,
+} from "@calcom/features/eventtypes/lib/serviceOptions";
 import { getFullName } from "@calcom/features/form-builder/utils";
 import type { HashedLinkService } from "@calcom/features/hashedLink/lib/service/HashedLinkService";
 import { ProfileRepository } from "@calcom/features/profile/repositories/ProfileRepository";
@@ -549,6 +554,30 @@ async function handler(
     schema: bookingDataSchema,
   });
 
+  const selectedServiceOption = getServiceOptionByKey(
+    eventType.metadata?.serviceOptions,
+    bookingData.serviceOptionId
+  );
+
+  if (bookingData.serviceOptionId && !selectedServiceOption) {
+    throw new HttpError({ statusCode: 400, message: "Invalid service option" });
+  }
+
+  const selectedServiceOptionDuration = getServiceOptionDuration(selectedServiceOption);
+  const selectedServiceOptionPrice = getServiceOptionPrice(selectedServiceOption);
+  const bookingMetadata = selectedServiceOption
+    ? {
+        ...bookingData.metadata,
+        eventTitle: eventType.title,
+        serviceOptionId: selectedServiceOption.key,
+        serviceOptionName: selectedServiceOption.name,
+        ...(selectedServiceOptionPrice ? { serviceOptionPrice: String(selectedServiceOptionPrice) } : {}),
+        ...(selectedServiceOptionDuration
+          ? { serviceOptionDuration: String(selectedServiceOptionDuration) }
+          : {}),
+      }
+    : bookingData.metadata;
+
   const {
     recurringCount,
     noEmail,
@@ -773,7 +802,9 @@ async function handler(
   validateEventLength({
     reqBodyStart: reqBody.start,
     reqBodyEnd: reqBody.end,
-    eventTypeMultipleDuration: eventType.metadata?.multipleDuration,
+    eventTypeMultipleDuration: selectedServiceOptionDuration
+      ? [selectedServiceOptionDuration]
+      : eventType.metadata?.multipleDuration,
     eventTypeLength: eventType.length,
     logger: tracingLogger,
   });
@@ -1287,10 +1318,13 @@ async function handler(
 
   const responses = reqBody.responses || null;
   const evtName = !eventType?.isDynamic ? eventType.eventName : responses?.title;
+  const eventTypeTitleWithServiceOption = selectedServiceOption
+    ? `${eventType.title} - ${selectedServiceOption.name}`
+    : eventType.title;
   const eventNameObject = {
     //TODO: Can we have an unnamed attendee? If not, I would really like to throw an error here.
     attendeeName: fullName || "Nameless",
-    eventType: eventType.title,
+    eventType: eventTypeTitleWithServiceOption,
     eventName: evtName,
     // we send on behalf of team if >1 round robin attendee | collective
     teamName: eventType.schedulingType === "COLLECTIVE" || users.length > 1 ? eventType.team?.name : null,
@@ -1357,7 +1391,14 @@ async function handler(
 
   const teamInfo = eventType.team;
 
-  const eventName = getEventName(eventNameObject);
+  const baseEventName = getEventName(eventNameObject);
+  const eventName = selectedServiceOption
+    ? [
+        baseEventName,
+        ...(!baseEventName.includes(eventType.title) ? [eventType.title] : []),
+        ...(!baseEventName.includes(selectedServiceOption.name) ? [selectedServiceOption.name] : []),
+      ].join(" - ")
+    : baseEventName;
 
   let evt: BuiltCalendarEvent = new CalendarEventBuilder({
     bookerUrl,
@@ -1450,7 +1491,7 @@ async function handler(
 
   // data needed for triggering webhooks
   const eventTypeInfo: EventTypeInfo = {
-    eventTitle: eventType.title,
+    eventTitle: eventTypeTitleWithServiceOption,
     eventDescription: eventType.description,
     price: paymentAppData.price,
     currency: eventType.currency,
@@ -1610,7 +1651,7 @@ async function handler(
       eventTypeInfo,
       uid,
       eventTypeId,
-      reqBodyMetadata: reqBody.metadata,
+      reqBodyMetadata: bookingMetadata,
       subscriberOptions,
       eventTrigger,
       responses,
@@ -1708,7 +1749,7 @@ async function handler(
         rescheduledBy: reqBody.rescheduledBy,
         reqBody: {
           user: reqBody.user,
-          metadata: reqBody.metadata,
+          metadata: bookingMetadata,
           recurringEventId: reqBody.recurringEventId,
         },
         eventType: {
@@ -1780,7 +1821,7 @@ async function handler(
               description: additionalNotes,
               responses,
             },
-            metadata: reqBody.metadata,
+            metadata: bookingMetadata,
             booking: {
               connect: {
                 id: booking.id,
@@ -2245,7 +2286,7 @@ async function handler(
     rescheduleEndTime: originalRescheduledBooking?.endTime
       ? dayjs(originalRescheduledBooking?.endTime).utc().format()
       : undefined,
-    metadata: { ...metadata, ...reqBody.metadata },
+    metadata: { ...metadata, ...bookingMetadata },
     eventTypeId,
     status: "ACCEPTED",
     smsReminderNumber: booking?.smsReminderNumber || undefined,

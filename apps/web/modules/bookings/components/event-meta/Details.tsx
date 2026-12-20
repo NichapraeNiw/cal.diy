@@ -3,6 +3,8 @@ import { useBookerStore } from "@calcom/features/bookings/Booker/store";
 import { Price } from "@calcom/features/bookings/components/event-meta/Price";
 import type { BookerEvent } from "@calcom/features/bookings/types";
 import { EventDetailBlocks } from "@calcom/features/bookings/types";
+import { getServiceOptionByKey, getServiceOptionPrice } from "@calcom/features/eventtypes/lib/serviceOptions";
+import { useCompatSearchParams } from "@calcom/lib/hooks/useCompatSearchParams";
 import { useLocale } from "@calcom/lib/hooks/useLocale";
 import classNames from "@calcom/ui/classNames";
 import { Icon, type IconName } from "@calcom/ui/components/icon";
@@ -130,6 +132,7 @@ export const EventMetaBlock = ({
  */
 export const EventDetails = ({ event, blocks = defaultEventDetailsBlocks }: EventDetailsProps) => {
   const { t } = useLocale();
+  const searchParams = useCompatSearchParams();
   const rescheduleUid = useBookerStore((state) => state.rescheduleUid);
 
   return (
@@ -175,7 +178,16 @@ export const EventDetails = ({ event, blocks = defaultEventDetailsBlocks }: Even
 
           case EventDetailBlocks.PRICE: {
             const paymentAppData = getPaymentAppData(event);
-            if (event.price <= 0 || paymentAppData.price <= 0) return null;
+            const selectedServiceOption = getServiceOptionByKey(
+              event.metadata?.serviceOptions,
+              searchParams?.get("option")
+            );
+            const selectedServiceOptionPrice = getServiceOptionPrice(
+              selectedServiceOption,
+              paymentAppData.price > 0 ? paymentAppData.price : undefined
+            );
+
+            if (event.price <= 0 && !selectedServiceOptionPrice) return null;
 
             return (
               <EventMetaBlock
@@ -187,7 +199,7 @@ export const EventDetails = ({ event, blocks = defaultEventDetailsBlocks }: Even
                   />
                 }>
                 <Price
-                  price={paymentAppData.price}
+                  price={selectedServiceOptionPrice ?? paymentAppData.price}
                   currency={event.currency}
                   displayAlternateSymbol={false}
                 />

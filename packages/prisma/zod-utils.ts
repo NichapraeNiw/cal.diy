@@ -143,8 +143,18 @@ export type BookerLayoutSettings = z.infer<typeof bookerLayouts>;
 
 export const RequiresConfirmationThresholdUnits: z.ZodType<UnitTypeLongPlural> = z.enum(["hours", "minutes"]);
 
+export const serviceOptionSchema = z.object({
+  id: z.string().optional(),
+  name: z.string(),
+  price: z.number().nullable().optional(),
+  duration: z.number().nullable().optional(),
+});
+
+export type ServiceOption = z.infer<typeof serviceOptionSchema>;
+
 const _eventTypeMetaDataSchemaWithoutApps = z.object({
   smartContractAddress: z.string().optional(),
+  serviceOptions: z.array(serviceOptionSchema).optional(),
   blockchainId: z.number().optional(),
   multipleDuration: z.number().array().optional(),
   hideDurationSelectorInBookingPage: z.boolean().optional(),
@@ -184,6 +194,7 @@ const _eventTypeMetaDataSchemaWithoutApps = z.object({
     })
     .optional(),
   bookerLayouts: bookerLayouts.optional(),
+  eventTypeImage: z.string().nullable().optional(),
 });
 
 export const eventTypeMetaDataSchemaWithUntypedApps = _eventTypeMetaDataSchemaWithoutApps.merge(
@@ -376,6 +387,21 @@ const schemaDefaultConferencingApp = z.object({
   appLink: z.string().optional(),
 });
 
+const profileThemeHexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+
+export const profileThemeSchema = z.object({
+  preset: z.enum(["cream", "sage", "classic", "midnight", "custom"]).optional(),
+  layout: z.enum(["grid", "list"]).optional(),
+  background: profileThemeHexColor.optional(),
+  hero: profileThemeHexColor.optional(),
+  card: profileThemeHexColor.optional(),
+  accent: profileThemeHexColor.optional(),
+  text: profileThemeHexColor.optional(),
+  headingFont: z.enum(["unbounded", "playfair", "inter", "system"]).optional(),
+});
+
+export type ProfileThemeData = z.infer<typeof profileThemeSchema>;
+
 export const userMetadata = z
   .object({
     proPaidForByTeamId: z.number().optional(),
@@ -385,6 +411,7 @@ export const userMetadata = z
     sessionTimeout: z.number().optional(), // Minutes
     defaultConferencingApp: schemaDefaultConferencingApp.optional(),
     defaultBookerLayouts: bookerLayouts.optional(),
+    profileTheme: profileThemeSchema.optional(),
     emailChangeWaitingForVerification: z
       .string()
       .transform((data) => data.toLowerCase())

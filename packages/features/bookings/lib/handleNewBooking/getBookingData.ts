@@ -1,6 +1,10 @@
 import { OrganizerDefaultConferencingAppType } from "@calcom/app-store/locations";
 import dayjs from "@calcom/dayjs";
 import { getCalEventResponses } from "@calcom/features/bookings/lib/getCalEventResponses";
+import {
+  getServiceOptionByKey,
+  getServiceOptionDuration,
+} from "@calcom/features/eventtypes/lib/serviceOptions";
 import { ErrorCode } from "@calcom/lib/errorCodes";
 import { withReporting } from "@calcom/lib/sentryWrapper";
 import type { EventTypeCustomInput } from "@calcom/prisma/client";
@@ -24,9 +28,15 @@ const _getBookingData = async <T extends z.ZodType>({
 }) => {
   const parsedBody = await schema.parseAsync(reqBody);
   const parsedBodyWithEnd = (body: TgetBookingDataSchema): body is ReqBodyWithEnd => {
-    // Use the event length to auto-set the event end time.
-    if (!Object.prototype.hasOwnProperty.call(body, "end")) {
-      body.end = dayjs.utc(body.start).add(eventType.length, "minutes").format();
+    // Use the selected service option's duration first, otherwise the event length,
+    // to auto-set the event end time.
+    if (!Object.hasOwn(body, "end")) {
+      const selectedServiceOption = getServiceOptionByKey(
+        eventType.metadata?.serviceOptions,
+        body.serviceOptionId
+      );
+      const duration = getServiceOptionDuration(selectedServiceOption) ?? eventType.length;
+      body.end = dayjs.utc(body.start).add(duration, "minutes").format();
     }
     return true;
   };

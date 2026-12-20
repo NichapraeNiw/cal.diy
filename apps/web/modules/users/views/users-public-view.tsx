@@ -6,23 +6,52 @@ import {
   useEmbedStyles,
   useIsEmbed,
 } from "@calcom/embed-core/embed-iframe";
+import {
+  getProfileHeadingFontFamily,
+  getProfileSubheadingFontFamily,
+  hexToRgba,
+  resolveProfileTheme,
+} from "@calcom/features/profile/lib/profileTheme";
+import { formatPrice } from "@calcom/lib/currencyConversions";
+import { useLocale } from "@calcom/lib/hooks/useLocale";
 import { useRouterQuery } from "@calcom/lib/hooks/useRouterQuery";
 import useTheme from "@calcom/lib/hooks/useTheme";
-import { UserAvatar } from "@calcom/ui/components/avatar";
 import { Icon } from "@calcom/ui/components/icon";
 import { OrgBanner } from "@calcom/ui/components/organization-banner";
 import { UnpublishedEntity } from "@calcom/ui/components/unpublished-entity";
-import { EventTypeDescriptionLazy as EventTypeDescription } from "@calcom/web/modules/event-types/components";
 import EmptyPage from "@calcom/web/modules/event-types/components/EmptyPage";
+import EventOptionsDialog from "@calcom/web/modules/users/components/EventOptionsDialog";
 import type { getServerSideProps } from "@server/lib/[user]/getServerSideProps";
 import classNames from "classnames";
 import type { InferGetServerSidePropsType } from "next";
 import Link from "next/link";
+import type { MouseEvent } from "react";
+import { useState } from "react";
 import { Toaster } from "sonner";
 
 export type PageProps = InferGetServerSidePropsType<typeof getServerSideProps>;
+type ProfileEventType = PageProps["eventTypes"][number];
+
 export function UserPage(props: PageProps) {
-  const { users, profile, eventTypes, entity } = props;
+  const { users, profile, profileTheme, eventTypes, entity } = props;
+  const theme = profileTheme ?? resolveProfileTheme();
+  const { t, i18n } = useLocale();
+  const [activeOptionsEventType, setActiveOptionsEventType] = useState<ProfileEventType | null>(null);
+
+  const hasServiceOptions = (type: ProfileEventType) =>
+    (type.metadata?.serviceOptions ?? []).some((option) => option.name.trim().length > 0);
+
+  const handleEventTypeClick = (event: MouseEvent<HTMLAnchorElement>, type: ProfileEventType) => {
+    void sdkActionManager?.fire("eventTypeSelected", {
+      eventType: type,
+    });
+    if (!hasServiceOptions(type)) return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
+      return;
+    }
+    event.preventDefault();
+    setActiveOptionsEventType(type);
+  };
 
   const [user] = users; //To be used when we only have a single user, not dynamic group
   useTheme(profile.theme);
@@ -33,6 +62,11 @@ export function UserPage(props: PageProps) {
   const eventTypeListItemEmbedStyles = useEmbedStyles("eventTypeListItem");
   const shouldAlignCentrallyInEmbed = useEmbedNonStylesConfig("align") !== "left";
   const shouldAlignCentrally = !isEmbed || shouldAlignCentrallyInEmbed;
+  const layout = isEmbed ? "list" : theme.layout;
+  const locale = i18n?.resolvedLanguage || "en";
+  const borderColor = hexToRgba(theme.accent, 0.14);
+  const mutedTextColor = hexToRgba(theme.text, 0.55);
+  const accentSoft = hexToRgba(theme.accent, 0.1);
   const {
     // So it doesn't display in the Link (and make tests fail)
     user: _user,
@@ -53,105 +87,264 @@ export function UserPage(props: PageProps) {
   const isOrg = !!user?.profile?.organization;
 
   return (
-    <>
-      <div className={classNames(shouldAlignCentrally ? "mx-auto" : "", isEmbed ? "max-w-3xl" : "")}>
-        <main
-          className={classNames(
-            shouldAlignCentrally ? "mx-auto" : "",
-            isEmbed ? "border-booker border-booker-width  bg-default rounded-md" : "",
-            "max-w-3xl px-4 py-12"
-          )}>
-          <div className="border-subtle bg-default text-default mb-8 overflow-hidden rounded-xl border">
+    <div
+      className="min-h-[100dvh] w-full pb-16"
+      style={{ backgroundColor: theme.background, color: theme.text }}>
+      <header
+        className="sticky top-0 z-30 border-b backdrop-blur"
+        style={{ backgroundColor: hexToRgba(theme.card, 0.95), borderColor }}>
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-5 py-3">
+          <span
+            className="truncate text-[18px] font-semibold leading-none tracking-[0.1em] uppercase"
+            style={{
+              color: theme.accent,
+              fontFamily: getProfileHeadingFontFamily(theme.headingFont),
+            }}>
+            {profile.name}
+          </span>
+          {!isEventListEmpty && (
+            <a
+              href="#events"
+              className="shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-[13px] font-bold transition hover:opacity-90"
+              style={{ backgroundColor: theme.accent, color: theme.card }}>
+              {t("book_now")}
+            </a>
+          )}
+        </div>
+      </header>
+
+      <div
+        className={classNames(
+          "mx-auto w-full px-4 py-6 sm:px-5 sm:py-8",
+          shouldAlignCentrally ? "" : "mx-0",
+          isEmbed ? "max-w-3xl" : "max-w-5xl"
+        )}>
+        <main>
+          <section
+            className="rounded-2xl px-6 pb-6 pt-8 text-center shadow-sm sm:rounded-3xl sm:px-10 sm:py-10"
+            style={{ backgroundColor: theme.hero, color: theme.accent }}>
             {isOrg && user.profile.organization?.bannerUrl && (
               <OrgBanner
                 alt={user.profile.organization.name ?? "Organization banner"}
                 imageSrc={user.profile.organization.bannerUrl}
-                className="p-1 border border-subtle rounded-xl w-full object-cover"
+                className="mb-6 w-full rounded-xl object-cover"
               />
             )}
-            <div className="p-4">
-              <UserAvatar
-                size="lg"
-                user={{
-                  avatarUrl: user.avatarUrl,
-                  profile: user.profile,
-                  name: profile.name,
-                  username: profile.username,
-                }}
-                className={isOrg && user.profile.organization?.bannerUrl ? "-mt-14" : ""}
+            {user.avatarUrl && (
+              <div
+                className="mx-auto mb-4 h-20 w-20 overflow-hidden rounded-full border-4 shadow-sm"
+                style={{ borderColor: hexToRgba(theme.card, 0.7) }}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {/* biome-ignore lint/performance/noImgElement: Profile theme avatar */}
+                <img src={user.avatarUrl} alt={profile.name} className="h-full w-full object-cover" />
+              </div>
+            )}
+            <h1
+              className="break-words pl-[0.12em] text-[26px] font-semibold leading-tight tracking-[0.12em] uppercase sm:text-[30px]"
+              style={{ fontFamily: getProfileHeadingFontFamily(theme.headingFont) }}
+              data-testid="name-title">
+              {profile.name}
+              {(user.verified || isOrg) && (
+                <Icon name="badge-check" className="mx-1 -mt-1 inline h-5 w-5 fill-current" />
+              )}
+            </h1>
+            <div className="mx-auto my-3 h-px w-10 opacity-40" style={{ backgroundColor: theme.accent }} />
+            {profile.username && (
+              <p
+                className="pl-[0.5em] text-[10px] font-medium uppercase tracking-[0.5em] opacity-80"
+                style={{ fontFamily: getProfileSubheadingFontFamily() }}>
+                @{profile.username}
+              </p>
+            )}
+            {!isBioEmpty && (
+              // biome-ignore lint/security/noDangerouslySetInnerHtml: Content is sanitized via safeBio
+              <div
+                className="profile-bio mx-auto mt-5 max-w-md text-[13px] leading-[19px] opacity-90 [&_a]:underline [&_p]:my-1"
+                dangerouslySetInnerHTML={{ __html: props.safeBio }}
               />
-              <h1
-                className={classNames(
-                  "font-cal text-emphasis mb-1 text-xl",
-                  isOrg && user.profile.organization?.bannerUrl ? "" : "mt-4"
-                )}
-                data-testid="name-title">
-                {profile.name}
-                {!isOrg && user.verified && (
-                  <Icon
-                    name="badge-check"
-                    className="mx-1 -mt-1 inline h-6 w-6 fill-blue-500 text-white dark:text-black"
-                  />
-                )}
-                {isOrg && (
-                  <Icon
-                    name="badge-check"
-                    className="mx-1 -mt-1 inline h-6 w-6 fill-yellow-500 text-white dark:text-black"
-                  />
-                )}
-              </h1>
-              {!isBioEmpty && (
-                <>
-                  {/* biome-ignore lint/security/noDangerouslySetInnerHtml: Content is sanitized via safeBio */}
-                  <div
-                    className="text-default wrap-break-word text-sm [&_a]:text-blue-500 [&_a]:underline [&_a]:hover:text-blue-600"
-                    dangerouslySetInnerHTML={{ __html: props.safeBio }}
-                  />
-                </>
+            )}
+            {!isEventListEmpty && (
+              <div className="mx-auto mt-6 grid max-w-sm gap-2.5">
+                <a
+                  href="#events"
+                  className="flex h-11 w-full items-center justify-center rounded-xl text-[15px] font-bold transition hover:opacity-90"
+                  style={{ backgroundColor: theme.accent, color: theme.card }}>
+                  {t("book_an_appointment")}
+                </a>
+              </div>
+            )}
+          </section>
+
+          {isEventListEmpty ? (
+            <div className="mt-4 rounded-2xl border p-6" style={{ backgroundColor: theme.card, borderColor }}>
+              <EmptyPage name={profile.name || "User"} />
+            </div>
+          ) : (
+            <div id="events" className="mt-4 scroll-mt-20" data-testid="event-types">
+              {layout === "grid" ? (
+                <section
+                  className="rounded-2xl border p-4 shadow-sm sm:p-6"
+                  style={{ backgroundColor: theme.card, borderColor }}>
+                  <div className="mb-4 flex items-center gap-3">
+                    <div
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-[20px]"
+                      style={{ backgroundColor: accentSoft }}>
+                      📅
+                    </div>
+                    <div>
+                      <h2 className="text-[19px] font-bold leading-[26px]" style={{ color: theme.text }}>
+                        {t("profile_services")}
+                      </h2>
+                      <p className="text-[13px] leading-5" style={{ color: mutedTextColor }}>
+                        {t("profile_services_description")}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
+                    {eventTypes.map((type) => {
+                      const price =
+                        (type.price ?? 0) > 0
+                          ? formatPrice(type.price, type.currency ?? undefined, locale)
+                          : null;
+                      const meta = [price ? t("from_price", { price }) : null, `${type.length} min`]
+                        .filter(Boolean)
+                        .join(" · ");
+                      return (
+                        <Link
+                          key={type.id}
+                          prefetch={false}
+                          href={{
+                            pathname: `/${user.profile.username}/${type.slug}`,
+                            query,
+                          }}
+                          passHref
+                          onClick={(event) => handleEventTypeClick(event, type)}
+                          aria-haspopup={hasServiceOptions(type) ? "dialog" : undefined}
+                          className="group flex flex-col justify-start text-left"
+                          data-testid="event-type-link">
+                          {type.eventTypeImageUrl ? (
+                            <div
+                              className="aspect-[4/5] w-full overflow-hidden rounded-xl"
+                              style={{ backgroundColor: accentSoft }}>
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              {/* biome-ignore lint/performance/noImgElement: Event image is served from a local API route */}
+                              <img
+                                src={type.eventTypeImageUrl}
+                                alt={type.title}
+                                loading="lazy"
+                                className="h-full w-full object-cover transition group-hover:opacity-90"
+                              />
+                            </div>
+                          ) : (
+                            <div
+                              className="flex aspect-[4/5] w-full items-center justify-center rounded-xl"
+                              style={{ backgroundColor: accentSoft, color: theme.accent }}>
+                              <Icon name="calendar" className="h-10 w-10 opacity-40" />
+                            </div>
+                          )}
+                          <div
+                            className="mt-2.5 text-[17px] font-bold leading-6"
+                            style={{ color: theme.text }}>
+                            {type.title}
+                          </div>
+                          <div className="mt-0.5 text-[13px] leading-5" style={{ color: mutedTextColor }}>
+                            {meta}
+                          </div>
+                          {type.descriptionAsSafeHTML && (
+                            // biome-ignore lint/security/noDangerouslySetInnerHtml: Content is sanitized via markdownToSafeHTML
+                            <div
+                              className="mt-1 line-clamp-2 text-[13px] leading-5 [&>*:not(:first-child)]:hidden [&_p]:m-0"
+                              style={{ color: mutedTextColor }}
+                              dangerouslySetInnerHTML={{ __html: type.descriptionAsSafeHTML }}
+                            />
+                          )}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </section>
+              ) : (
+                <div className="flex flex-col gap-3">
+                  {eventTypes.map((type) => {
+                    const price =
+                      (type.price ?? 0) > 0
+                        ? formatPrice(type.price, type.currency ?? undefined, locale)
+                        : null;
+                    const meta = [price ? t("from_price", { price }) : null, `${type.length} min`]
+                      .filter(Boolean)
+                      .join(" · ");
+                    return (
+                      <Link
+                        key={type.id}
+                        prefetch={false}
+                        href={{
+                          pathname: `/${user.profile.username}/${type.slug}`,
+                          query,
+                        }}
+                        passHref
+                        onClick={(event) => handleEventTypeClick(event, type)}
+                        aria-haspopup={hasServiceOptions(type) ? "dialog" : undefined}
+                        style={{
+                          display: "flex",
+                          backgroundColor: theme.card,
+                          borderColor,
+                          ...eventTypeListItemEmbedStyles,
+                        }}
+                        className="group items-start gap-4 rounded-2xl border p-4 shadow-sm transition hover:opacity-95"
+                        data-testid="event-type-link">
+                        {type.eventTypeImageUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          // biome-ignore lint/performance/noImgElement: Event image is served from a local API route
+                          <img
+                            src={type.eventTypeImageUrl}
+                            alt={type.title}
+                            loading="lazy"
+                            className="h-24 w-24 shrink-0 rounded-xl object-cover sm:h-28 sm:w-28"
+                          />
+                        ) : (
+                          <div
+                            className="flex h-24 w-24 shrink-0 items-center justify-center rounded-xl sm:h-28 sm:w-28"
+                            style={{ backgroundColor: accentSoft, color: theme.accent }}>
+                            <Icon name="calendar" className="h-8 w-8 opacity-40" />
+                          </div>
+                        )}
+                        <div className="min-w-0 flex-1 py-0.5">
+                          <h2 className="text-[17px] font-bold leading-6" style={{ color: theme.text }}>
+                            {type.title}
+                          </h2>
+                          <div className="mt-0.5 text-[13px] leading-5" style={{ color: mutedTextColor }}>
+                            {meta}
+                          </div>
+                          {type.descriptionAsSafeHTML && (
+                            // biome-ignore lint/security/noDangerouslySetInnerHtml: Content is sanitized via markdownToSafeHTML
+                            <div
+                              className="mt-1 line-clamp-2 text-[13px] leading-5 [&>*:not(:first-child)]:hidden [&_p]:m-0"
+                              style={{ color: mutedTextColor }}
+                              dangerouslySetInnerHTML={{ __html: type.descriptionAsSafeHTML }}
+                            />
+                          )}
+                        </div>
+                      </Link>
+                    );
+                  })}
+                </div>
               )}
             </div>
-          </div>
-
-          <div
-            className={classNames("rounded-md ", !isEventListEmpty && "border-subtle border")}
-            data-testid="event-types">
-            {eventTypes.map((type) => (
-              <Link
-                key={type.id}
-                style={{ display: "flex", ...eventTypeListItemEmbedStyles }}
-                prefetch={false}
-                href={{
-                  pathname: `/${user.profile.username}/${type.slug}`,
-                  query,
-                }}
-                passHref
-                onClick={async () => {
-                  sdkActionManager?.fire("eventTypeSelected", {
-                    eventType: type,
-                  });
-                }}
-                className="bg-default border-subtle dark:bg-cal-muted dark:hover:bg-subtle hover:bg-cal-muted group relative border-b transition first:rounded-t-md last:rounded-b-md last:border-b-0"
-                data-testid="event-type-link">
-                <Icon
-                  name="arrow-right"
-                  className="text-emphasis absolute right-4 top-4 h-4 w-4 opacity-0 transition-opacity group-hover:opacity-100"
-                />
-                {/* Don't prefetch till the time we drop the amount of javascript in [user][type] page which is impacting score for [user] page */}
-                <div className="block w-full p-5">
-                  <div className="flex flex-wrap items-center">
-                    <h2 className="text-default pr-2 text-sm font-semibold">{type.title}</h2>
-                  </div>
-                  <EventTypeDescription eventType={type} isPublic={true} shortenDescription />
-                </div>
-              </Link>
-            ))}
-          </div>
-
-          {isEventListEmpty && <EmptyPage name={profile.name || "User"} />}
+          )}
         </main>
         <Toaster position="bottom-right" />
       </div>
-    </>
+      {activeOptionsEventType && (
+        <EventOptionsDialog
+          key={activeOptionsEventType.id}
+          eventType={activeOptionsEventType}
+          theme={theme}
+          username={user.profile.username}
+          query={query}
+          onClose={() => setActiveOptionsEventType(null)}
+        />
+      )}
+    </div>
   );
 }
 

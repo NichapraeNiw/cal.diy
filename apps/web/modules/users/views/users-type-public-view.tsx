@@ -1,16 +1,16 @@
 "use client";
 
+import { getBookerWrapperClasses } from "@calcom/features/bookings/Booker/utils/getBookerWrapperClasses";
+import {
+  getServiceOptionByKey,
+  getServiceOptionDuration,
+} from "@calcom/features/eventtypes/lib/serviceOptions";
+import { BookerWebWrapper as Booker } from "@calcom/web/modules/bookings/components/BookerWebWrapper";
+import BookingPageErrorBoundary from "@components/error/BookingPageErrorBoundary";
+import type { inferSSRProps } from "@lib/types/inferSSRProps";
+import type { getServerSideProps } from "@server/lib/[user]/[type]/getServerSideProps";
 import type { EmbedProps } from "app/WithEmbedSSR";
 import { useSearchParams } from "next/navigation";
-
-import { BookerWebWrapper as Booker } from "@calcom/web/modules/bookings/components/BookerWebWrapper";
-import { getBookerWrapperClasses } from "@calcom/features/bookings/Booker/utils/getBookerWrapperClasses";
-
-import type { inferSSRProps } from "@lib/types/inferSSRProps";
-
-import BookingPageErrorBoundary from "@components/error/BookingPageErrorBoundary";
-
-import type { getServerSideProps } from "@server/lib/[user]/[type]/getServerSideProps";
 
 export type PageProps = inferSSRProps<typeof getServerSideProps> & EmbedProps;
 
@@ -26,6 +26,18 @@ export const getMultipleDurationValue = (
 
 function Type({ slug, user, isEmbed, booking, isBrandingHidden, eventData, orgBannerUrl }: PageProps) {
   const searchParams = useSearchParams();
+  const selectedServiceOption = getServiceOptionByKey(
+    eventData.metadata?.serviceOptions,
+    searchParams?.get("option")
+  );
+  const selectedServiceOptionDuration = getServiceOptionDuration(selectedServiceOption);
+  const duration =
+    selectedServiceOptionDuration ??
+    getMultipleDurationValue(
+      eventData.metadata?.multipleDuration,
+      searchParams?.get("duration"),
+      eventData.length
+    );
 
   return (
     <BookingPageErrorBoundary>
@@ -42,11 +54,7 @@ function Type({ slug, user, isEmbed, booking, isBrandingHidden, eventData, orgBa
           /* TODO: Currently unused, evaluate it is needed-
            *       Possible alternative approach is to have onDurationChange.
            */
-          duration={getMultipleDurationValue(
-            eventData.metadata?.multipleDuration,
-            searchParams?.get("duration"),
-            eventData.length
-          )}
+          duration={duration}
         />
       </main>
     </BookingPageErrorBoundary>

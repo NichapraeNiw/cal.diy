@@ -135,6 +135,8 @@ export const useEventTypeForm = ({
       showOptimizedSlots: eventType.showOptimizedSlots ?? false,
       enablePerHostLocations: eventType.enablePerHostLocations ?? false,
       requiresCancellationReason: eventType.requiresCancellationReason || null,
+      price: eventType.price ?? 0,
+      currency: eventType.currency || "usd",
     };
   }, [eventType, periodDates]);
 

@@ -15,6 +15,7 @@ import { slugify } from "@calcom/lib/slugify";
 import turndown from "@calcom/lib/turndownService";
 import { SchedulingType } from "@calcom/prisma/enums";
 import classNames from "@calcom/ui/classNames";
+import { Button } from "@calcom/ui/components/button";
 import { Editor } from "@calcom/ui/components/editor";
 import {
   CheckboxField,
@@ -24,6 +25,7 @@ import {
   TextAreaField,
   TextField,
 } from "@calcom/ui/components/form";
+import { ImageUploader } from "@calcom/ui/components/image-uploader";
 import { Skeleton } from "@calcom/ui/components/skeleton";
 import { Tooltip } from "@calcom/ui/components/tooltip";
 import HostLocations from "@calcom/web/modules/event-types/components/locations/HostLocations";
@@ -32,6 +34,8 @@ import { useState } from "react";
 import type { Control, FormState, UseFormGetValues, UseFormSetValue } from "react-hook-form";
 import { Controller, useFormContext } from "react-hook-form";
 import type { MultiValue } from "react-select";
+import { EventPriceSection } from "./EventPriceSection";
+import { EventServiceOptionsSection } from "./EventServiceOptionsSection";
 
 export type EventSetupTabCustomClassNames = {
   wrapper?: string;
@@ -83,6 +87,7 @@ export const EventSetupTab = (
 
   const seatsEnabled = formMethods.watch("seatsPerTimeSlotEnabled");
   const enablePerHostLocations = formMethods.watch("enablePerHostLocations");
+  const eventTypeImage = formMethods.watch("metadata.eventTypeImage");
 
   const multipleDurationOptions = [
     5, 10, 15, 20, 25, 30, 40, 45, 50, 60, 75, 80, 90, 120, 150, 180, 240, 300, 360, 420, 480,
@@ -103,7 +108,11 @@ export const EventSetupTab = (
 
   const isManagedEventType = false;
   const isChildrenManagedEventType = false;
-  const shouldLockDisableProps = (_field: string) => ({ disabled: false, LockedIcon: false as const, isLocked: false });
+  const shouldLockDisableProps = (_field: string) => ({
+    disabled: false,
+    LockedIcon: false as const,
+    isLocked: false,
+  });
   const shouldLockIndicator = (_field: string) => false;
 
   const lengthLockedProps = shouldLockDisableProps("length");
@@ -163,6 +172,41 @@ export const EventSetupTab = (
                 />
               </>
             )}
+          </div>
+          <div>
+            <Label>{t("event_type_image")}</Label>
+            <div className="mt-2 flex items-center gap-4">
+              {eventTypeImage && (
+                // eslint-disable-next-line @next/next/no-img-element
+                // biome-ignore lint/performance/noImgElement: Event image is served from a local API route
+                <img
+                  src={eventTypeImage}
+                  alt={t("event_type_image")}
+                  className="h-16 w-16 rounded-lg object-cover"
+                />
+              )}
+              <div className="flex gap-2">
+                <ImageUploader
+                  target="image"
+                  id="event-type-image-upload"
+                  buttonMsg={t("upload_image")}
+                  handleAvatarChange={(newImage) => {
+                    formMethods.setValue("metadata.eventTypeImage", newImage, { shouldDirty: true });
+                  }}
+                  imageSrc={eventTypeImage ?? undefined}
+                />
+                {eventTypeImage && (
+                  <Button
+                    type="button"
+                    color="minimal"
+                    onClick={() => {
+                      formMethods.setValue("metadata.eventTypeImage", null, { shouldDirty: true });
+                    }}>
+                    {t("remove")}
+                  </Button>
+                )}
+              </div>
+            </div>
           </div>
           <TextField
             required
@@ -363,6 +407,8 @@ export const EventSetupTab = (
             </div>
           )}
         </div>
+        <EventPriceSection />
+        <EventServiceOptionsSection />
         <Tooltip
           content={t("locations_disabled_per_host_enabled")}
           side="top"

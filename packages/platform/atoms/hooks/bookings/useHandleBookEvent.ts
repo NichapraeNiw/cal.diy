@@ -5,6 +5,10 @@ import type { UseBookingFormReturnType } from "@calcom/features/bookings/Booker/
 import { mapBookingToMutationInput, mapRecurringBookingToMutationInput } from "@calcom/features/bookings/lib";
 import type { BookingCreateBody } from "@calcom/features/bookings/lib/bookingCreateBodySchema";
 import type { BookerEvent } from "@calcom/features/bookings/types";
+import {
+  getServiceOptionByKey,
+  getServiceOptionDuration,
+} from "@calcom/features/eventtypes/lib/serviceOptions";
 import { useLocale } from "@calcom/lib/hooks/useLocale";
 import { showToast } from "@calcom/ui/components/toast";
 import { useSearchParams } from "next/navigation";
@@ -80,13 +84,21 @@ export const useHandleBookEvent = ({
         return;
       }
 
+      const selectedServiceOption = getServiceOptionByKey(
+        event.data.metadata?.serviceOptions,
+        searchParams?.get("option")
+      );
+      const selectedServiceOptionDuration = getServiceOptionDuration(selectedServiceOption);
+
       // Ensures that duration is an allowed value, if not it defaults to the
       // default event duration.
-      const validDuration = event.data.isDynamic
-        ? duration || event.data.length
-        : duration && event.data.metadata?.multipleDuration?.includes(duration)
-          ? duration
-          : event.data.length;
+      const validDuration =
+        selectedServiceOptionDuration ??
+        (event.data.isDynamic
+          ? duration || event.data.length
+          : duration && event.data.metadata?.multipleDuration?.includes(duration)
+            ? duration
+            : event.data.length);
 
       const bookingInput = {
         values,

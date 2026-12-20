@@ -1,14 +1,18 @@
-import type { TFunction } from "i18next";
-import { useEffect, useRef } from "react";
-
 import { useIsPlatform } from "@calcom/atoms/hooks/useIsPlatform";
 import { useIsEmbed } from "@calcom/embed-core/embed-iframe";
-import { useShouldShowArrows } from "@calcom/web/modules/apps/components/AllApps";
 import { useBookerStoreContext } from "@calcom/features/bookings/Booker/BookerStoreProvider";
 import type { BookerEvent } from "@calcom/features/bookings/types";
+import {
+  getServiceOptionByKey,
+  getServiceOptionDuration,
+} from "@calcom/features/eventtypes/lib/serviceOptions";
+import { useCompatSearchParams } from "@calcom/lib/hooks/useCompatSearchParams";
 import { useLocale } from "@calcom/lib/hooks/useLocale";
 import classNames from "@calcom/ui/classNames";
+import { useShouldShowArrows } from "@calcom/web/modules/apps/components/AllApps";
 import { ChevronLeftIcon, ChevronRightIcon } from "@coss/ui/icons";
+import type { TFunction } from "i18next";
+import { useEffect, useRef } from "react";
 
 /** Render X mins as X hours or X hours Y mins instead of in minutes once >= 60 minutes */
 export const getDurationFormatted = (mins: number | undefined, t: TFunction) => {
@@ -43,6 +47,7 @@ export const EventDuration = ({
   event: Pick<BookerEvent, "length" | "metadata" | "isDynamic">;
 }) => {
   const { t } = useLocale();
+  const searchParams = useCompatSearchParams();
   const itemRefs = useRef<(HTMLLIElement | null)[]>([]);
   const isPlatform = useIsPlatform();
   const [selectedDuration, setSelectedDuration, state] = useBookerStoreContext((state) => [
@@ -67,12 +72,27 @@ export const EventDuration = ({
 
   const isDynamicEvent = "isDynamic" in event && event.isDynamic;
   const isEmbed = useIsEmbed();
+  const selectedServiceOptionDuration = getServiceOptionDuration(
+    getServiceOptionByKey(event.metadata?.serviceOptions, searchParams?.get("option"))
+  );
   // Sets initial value of selected duration to the default duration.
   useEffect(() => {
-    // Only store event duration in url if event has multiple durations.
-    if (!selectedDuration && (event.metadata?.multipleDuration || isDynamicEvent))
+    // The selected service option controls the duration, so don't let the multi-duration
+    // default overwrite it in the booker store.
+    if (
+      !selectedServiceOptionDuration &&
+      !selectedDuration &&
+      (event.metadata?.multipleDuration || isDynamicEvent)
+    )
       setSelectedDuration(event.length);
-  }, [selectedDuration, setSelectedDuration, event.metadata?.multipleDuration, event.length, isDynamicEvent]);
+  }, [
+    selectedDuration,
+    setSelectedDuration,
+    event.metadata?.multipleDuration,
+    event.length,
+    isDynamicEvent,
+    selectedServiceOptionDuration,
+  ]);
 
   useEffect(() => {
     const timeout = setTimeout(() => {
@@ -88,6 +108,8 @@ export const EventDuration = ({
     }, 100);
     return () => clearTimeout(timeout);
   }, [selectedDuration, isEmbed]);
+
+  if (selectedServiceOptionDuration) return <>{getDurationFormatted(selectedServiceOptionDuration, t)}</>;
 
   if (!event?.metadata?.multipleDuration && !isDynamicEvent)
     return <>{getDurationFormatted(event.length, t)}</>;

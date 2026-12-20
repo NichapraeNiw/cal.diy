@@ -1,11 +1,18 @@
 import { Timezone as PlatformTimezoneSelect } from "@calcom/atoms/timezone";
 import { useBookerStoreContext } from "@calcom/features/bookings/Booker/BookerStoreProvider";
-import { useBookerTime } from "@calcom/features/bookings/Booker/hooks/useBookerTime";
 import { fadeInUp } from "@calcom/features/bookings/Booker/config";
+import { useBookerTime } from "@calcom/features/bookings/Booker/hooks/useBookerTime";
 import type { Timezone } from "@calcom/features/bookings/Booker/types";
 import { FromToTime } from "@calcom/features/bookings/Booker/utils/dates";
 import { useTimePreferences } from "@calcom/features/bookings/lib";
 import type { BookerEvent } from "@calcom/features/bookings/types";
+import {
+  getServiceOptionByKey,
+  getServiceOptionDuration,
+  getServiceOptionPrice,
+} from "@calcom/features/eventtypes/lib/serviceOptions";
+import { formatPrice } from "@calcom/lib/currencyConversions";
+import { useCompatSearchParams } from "@calcom/lib/hooks/useCompatSearchParams";
 import { useLocale } from "@calcom/lib/hooks/useLocale";
 import { markdownToSafeHTMLClient } from "@calcom/lib/markdownToSafeHTMLClient";
 import { CURRENT_TIMEZONE } from "@calcom/lib/timezoneConstants";
@@ -99,6 +106,7 @@ export const EventMeta = ({
   hideEventTypeDetails?: boolean;
 }) => {
   const { timeFormat, timezone } = useBookerTime();
+  const searchParams = useCompatSearchParams();
   const [setTimezone] = useTimePreferences((state) => [state.setTimezone]);
   const [setBookerStoreTimezone] = useBookerStoreContext((state) => [state.setTimezone], shallow);
   const selectedDuration = useBookerStoreContext((state) => state.selectedDuration);
@@ -154,6 +162,13 @@ export const EventMeta = ({
     EventTypeAutoTranslatedField.TITLE,
     userLocale
   );
+  const selectedServiceOption = getServiceOptionByKey(
+    event?.metadata?.serviceOptions,
+    searchParams?.get("option")
+  );
+  const selectedServiceOptionPrice = getServiceOptionPrice(selectedServiceOption, event?.price);
+  const selectedServiceOptionDuration = getServiceOptionDuration(selectedServiceOption);
+  const priceLocale = locale ?? i18n.resolvedLanguage ?? "en";
 
   return (
     <div className={`${classNames?.eventMetaContainer || ""} relative z-10 p-6`} data-testid="event-meta">
@@ -176,6 +191,21 @@ export const EventMeta = ({
           <EventTitle className={`${classNames?.eventMetaTitle} my-2`}>
             {translatedTitle ?? event?.title}
           </EventTitle>
+          {selectedServiceOption && (
+            <div
+              data-testid="selected-service-option"
+              className="border-subtle my-3 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border px-3 py-2 text-sm">
+              <span className="text-subtle">{t("selected_option")}</span>
+              <span className="text-emphasis font-semibold" data-testid="selected-service-option-name">
+                {selectedServiceOption.name}
+              </span>
+              {selectedServiceOptionPrice ? (
+                <span className="text-default font-medium" data-testid="selected-service-option-price">
+                  {formatPrice(selectedServiceOptionPrice, event?.currency, priceLocale)}
+                </span>
+              ) : null}
+            </div>
+          )}
           {(event.description || translatedDescription) && (
             <EventMetaBlock data-testid="event-meta-description" contentClassName="mb-8">
               <ScrollableWithGradients
@@ -210,7 +240,7 @@ export const EventMeta = ({
               <EventMetaBlock icon="calendar">
                 <FromToTime
                   date={selectedTimeslot}
-                  duration={selectedDuration || event.length}
+                  duration={selectedServiceOptionDuration || selectedDuration || event.length}
                   timeFormat={timeFormat}
                   timeZone={timezone}
                   language={i18n.language}

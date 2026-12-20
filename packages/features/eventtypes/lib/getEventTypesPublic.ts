@@ -14,11 +14,17 @@ export async function getEventTypesPublic(userId: number) {
 
   const eventTypesRaw = eventTypesWithHidden.filter((evt) => !evt.hidden);
 
-  return eventTypesRaw.map((eventType) => ({
-    ...eventType,
-    metadata: EventTypeMetaDataSchema.parse(eventType.metadata || {}),
-    descriptionAsSafeHTML: markdownToSafeHTML(eventType.description),
-  }));
+  return eventTypesRaw.map((eventType) => {
+    const parsedMetadata = EventTypeMetaDataSchema.parse(eventType.metadata || {});
+    const { eventTypeImage, ...metadata } = parsedMetadata || {};
+
+    return {
+      ...eventType,
+      metadata,
+      eventTypeImageUrl: eventTypeImage ? `/api/event-type-image/${eventType.id}` : null,
+      descriptionAsSafeHTML: markdownToSafeHTML(eventType.description),
+    };
+  });
 }
 
 type BaseEventType = Prisma.EventTypeGetPayload<{
