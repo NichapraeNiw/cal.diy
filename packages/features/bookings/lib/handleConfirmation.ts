@@ -18,6 +18,7 @@ import type { PlatformClientParams } from "@calcom/prisma/zod-utils";
 import { EventTypeMetaDataSchema } from "@calcom/prisma/zod-utils";
 import type { AdditionalInformation, CalendarEvent } from "@calcom/types/Calendar";
 import { getCalEventResponses } from "./getCalEventResponses";
+import { getEmailTemplateData } from "./getEmailTemplateData";
 import { handleAppsStatus } from "./handleNewBooking/handleAppsStatus";
 import { scheduleNoShowTriggers } from "./handleNewBooking/scheduleNoShowTriggers";
 
@@ -109,6 +110,18 @@ export async function handleConfirmation(args: {
       eventTypeMetadata?.disableStandardEmails?.confirmation?.attendee || false;
 
     if (emailsEnabled) {
+      evt.emailTemplateData = getEmailTemplateData({
+        metadata: booking.metadata,
+        eventPrice: eventType?.price,
+        currency: eventType?.currency,
+      });
+      if (booking.userId) {
+        const owner = await prisma.user.findUnique({
+          where: { id: booking.userId },
+          select: { metadata: true },
+        });
+        evt.ownerMetadata = owner?.metadata;
+      }
       await sendScheduledEmailsAndSMS(
         { ...evt, additionalInformation: metadata },
         undefined,

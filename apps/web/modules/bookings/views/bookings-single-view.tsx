@@ -23,13 +23,20 @@ import {
 } from "@calcom/embed-core/embed-iframe";
 import { Price } from "@calcom/features/bookings/components/event-meta/Price";
 import { getCalendarLinks, CalendarLinkType } from "@calcom/features/bookings/lib/getCalendarLinks";
+import { getEmailTemplateData } from "@calcom/features/bookings/lib/getEmailTemplateData";
+import { getLocationCustomLabel } from "@calcom/features/bookings/lib/getLocationCustomLabel";
+import { getMinimumCancellationNotice } from "@calcom/features/bookings/lib/getMinimumCancellationNotice";
 import { RATING_OPTIONS, validateRating } from "@calcom/features/bookings/lib/rating";
 import { isWithinMinimumRescheduleNotice as isWithinMinimumRescheduleNoticeUtil } from "@calcom/features/bookings/lib/reschedule/isWithinMinimumRescheduleNotice";
+import {
+  type EmailTemplateKind,
+  getReceiptEmailTemplate,
+} from "@calcom/features/eventtypes/lib/emailTemplates";
 import type { nameObjectSchema } from "@calcom/features/eventtypes/lib/eventNaming";
 import { getEventName } from "@calcom/features/eventtypes/lib/eventNaming";
 import { shouldShowFieldInCustomResponses } from "@calcom/lib/bookings/SystemField";
 import { APP_NAME } from "@calcom/lib/constants";
-import { formatToLocalizedDate, formatToLocalizedTime, formatToLocalizedTimezone } from "@calcom/lib/dayjs";
+import { formatToLocalizedDate, formatToLocalizedTime } from "@calcom/lib/dayjs";
 import useGetBrandingColours from "@calcom/lib/getBrandColours";
 import { useCompatSearchParams } from "@calcom/lib/hooks/useCompatSearchParams";
 import { useLocale } from "@calcom/lib/hooks/useLocale";
@@ -271,10 +278,11 @@ export default function Success(props: PageProps) {
     t,
   };
 
+  const eventTypeMetadata = eventTypeMetaDataSchemaWithTypedApps.parse(eventType.metadata);
   const giphyAppData = getEventTypeAppData(
     {
       ...eventType,
-      metadata: eventTypeMetaDataSchemaWithTypedApps.parse(eventType.metadata),
+      metadata: eventTypeMetadata,
     },
     "giphy"
   );
@@ -375,6 +383,11 @@ export default function Success(props: PageProps) {
 
   const providerName = guessEventLocationType(location)?.label;
   const rescheduleProviderName = guessEventLocationType(rescheduleLocation)?.label;
+  const customLocationLabel = getLocationCustomLabel(eventType.locations, bookingInfo.location);
+  const rescheduleCustomLocationLabel = getLocationCustomLabel(
+    eventType.locations,
+    rescheduleLocation
+  );
   const isBookingInPast = new Date(bookingInfo.endTime) < new Date();
   const isReschedulable = !isCancelled;
 
@@ -401,15 +414,16 @@ export default function Success(props: PageProps) {
   const canCancel = !eventType?.disableCancelling;
   const canReschedule = !eventType?.disableRescheduling;
 
-  // Check if reschedule should be disabled due to minimum reschedule notice
-  // Use server-side computed isHost prop instead of client-side computation
-  const isWithinMinimumRescheduleNotice = isHost
-    ? false // Organizers can always reschedule
-    : isWithinMinimumRescheduleNoticeUtil(
-        bookingInfo?.startTime ?? null,
-        eventType?.minimumRescheduleNotice ?? null
-      );
+  const isWithinMinimumRescheduleNotice = isWithinMinimumRescheduleNoticeUtil(
+    bookingInfo?.startTime ?? null,
+    eventType?.minimumRescheduleNotice ?? null
+  );
   const isRescheduleDisabled = !canReschedule || isWithinMinimumRescheduleNotice;
+  const isWithinMinimumCancellationNotice = isWithinMinimumRescheduleNoticeUtil(
+    bookingInfo?.startTime ?? null,
+    getMinimumCancellationNotice(eventType?.metadata)
+  );
+  const isCancelDisabled = !canCancel || isWithinMinimumCancellationNotice;
   const paymentStatusMessage = usePaymentStatus({
     bookingStatus: bookingInfo.status,
     startTime: bookingInfo.startTime,
@@ -459,6 +473,48 @@ export default function Success(props: PageProps) {
 
     return isRecurringBooking ? t("meeting_is_scheduled_recurring") : t("meeting_is_scheduled");
   })();
+
+  const receiptKind: EmailTemplateKind =
+    isCancelled || isCancellationMode
+      ? "cancellation"
+      : isRescheduled || previousBooking || formerTime
+        ? "reschedule"
+        : needsConfirmationAndReschedulable
+          ? "request"
+          : "confirmation";
+  const ownerMetadata = (eventType.users?.[0] as { metadata?: unknown } | undefined)?.metadata;
+  const customReceipt = getReceiptEmailTemplate({
+    ownerMetadata,
+    eventTypeMetadata,
+    kind: receiptKind,
+  });
+  const customReceiptDetails = customReceipt?.details;
+  const getPersonDisplay = (value?: string | null) => {
+    if (!value) return value;
+    const normalized = value.toLowerCase();
+    const people = [
+      ...(eventType.users ?? []).map((user) => ({ name: user.name, email: user.email })),
+      ...(bookingInfo.user ? [{ name: bookingInfo.user.name, email: bookingInfo.user.email }] : []),
+      ...(bookingInfo.attendees ?? []).map((attendee) => ({
+        name: attendee.name,
+        email: attendee.email,
+      })),
+    ];
+    const match = people.find(
+      (person) =>
+        person.email?.toLowerCase() === normalized || person.name?.toLowerCase() === normalized
+    );
+    return match?.name || match?.email || value;
+  };
+  const receiptData = getEmailTemplateData({
+    metadata: parsedBookingMetadata ?? bookingInfo.metadata,
+    eventPrice: typeof eventType.price === "number" ? eventType.price : undefined,
+    currency: eventType.currency,
+  });
+  const displayHeadline = customReceipt?.title || successPageHeadline;
+  const displaySubtitle = customReceipt?.subtitle || getTitle();
+  const isConfirmedBooking =
+    bookingInfo.status === BookingStatus.ACCEPTED && !isCancelled && !needsConfirmation;
 
   return (
     <div className={isEmbed ? "" : "h-screen"} data-testid="success-page">
@@ -554,11 +610,11 @@ export default function Success(props: PageProps) {
                         className="text-emphasis text-2xl font-semibold leading-6"
                         data-testid={isCancelled ? "cancelled-headline" : ""}
                         id="modal-headline">
-                        {successPageHeadline}
+                        {displayHeadline}
                       </h3>
 
                       <div className="mt-3">
-                        <p className="text-default">{getTitle()}</p>
+                        <p className="text-default whitespace-pre-wrap">{displaySubtitle}</p>
                       </div>
                       {props.paymentStatus &&
                         (bookingInfo.status === BookingStatus.CANCELLED ||
@@ -581,7 +637,9 @@ export default function Success(props: PageProps) {
                             <>
                               <div className="font-medium">{t("cancelled_by")}</div>
                               <div className="col-span-2 mb-6 last:mb-0">
-                                <p className="wrap-break-word">{bookingInfo?.cancelledBy}</p>
+                                <p className="wrap-break-word">
+                                  {getPersonDisplay(bookingInfo?.cancelledBy)}
+                                </p>
                               </div>
                             </>
                           )}
@@ -589,51 +647,50 @@ export default function Success(props: PageProps) {
                           <>
                             <div className="font-medium">{t("rescheduled_by")}</div>
                             <div className="col-span-2 mb-6 last:mb-0">
-                              <p className="wrap-break-word">{previousBooking?.rescheduledBy}</p>
+                              <p className="wrap-break-word">
+                                {getPersonDisplay(previousBooking?.rescheduledBy)}
+                              </p>
                               <Link className="text-sm underline" href={`/booking/${previousBooking?.uid}`}>
                                 {t("original_booking")}
                               </Link>
                             </div>
                           </>
                         )}
-                        <div className="font-medium">{t("what")}</div>
-                        <div
-                          className="wrap-break-word col-span-2 mb-6 last:mb-0"
-                          data-testid="booking-title">
-                          {isRoundRobin
-                            ? typeof bookingInfo.title === "string"
-                              ? bookingInfo.title
-                              : eventName
-                            : eventName}
-                        </div>
-                        <div className="font-medium">{t("when")}</div>
-                        <div className="col-span-2 mb-6 last:mb-0">
-                          {reschedule && !!formerTime && (
-                            <p className="line-through">
+                        {(!customReceipt || customReceiptDetails?.showEventTitle) && (
+                          <>
+                            <div className="font-medium">{t("service")}</div>
+                            <div
+                              className="wrap-break-word col-span-2 mb-6 last:mb-0"
+                              data-testid="booking-title">
+                              <span>{eventType.title}</span>
+                              {receiptData.subcategoryName && (
+                                <span
+                                  className="text-default block"
+                                  data-testid="booking-subcategory">
+                                  {receiptData.subcategoryName}
+                                </span>
+                              )}
+                            </div>
+                          </>
+                        )}
+                        {(!customReceipt || customReceiptDetails?.showDateTime) && (
+                          <>
+                            <div className="font-medium">{t("receipt_date_and_time")}</div>
+                            <div className="col-span-2 mb-6 last:mb-0">
                               <RecurringBookings
                                 eventType={eventType}
                                 duration={calculatedDuration}
                                 recurringBookings={props.recurringBookings}
                                 allRemainingBookings={allRemainingBookings}
-                                date={dayjs(formerTime)}
+                                date={date}
                                 is24h={is24h}
                                 isCancelled={isCancelled}
                                 tz={tz}
                               />
-                            </p>
-                          )}
-                          <RecurringBookings
-                            eventType={eventType}
-                            duration={calculatedDuration}
-                            recurringBookings={props.recurringBookings}
-                            allRemainingBookings={allRemainingBookings}
-                            date={date}
-                            is24h={is24h}
-                            isCancelled={isCancelled}
-                            tz={tz}
-                          />
-                        </div>
-                        {(bookingInfo?.user || bookingInfo?.attendees) && (
+                            </div>
+                          </>
+                        )}
+                        {!customReceipt && (bookingInfo?.user || bookingInfo?.attendees) && (
                           <>
                             <div className="font-medium">{t("who")}</div>
                             <div className="col-span-2 last:mb-0">
@@ -679,34 +736,51 @@ export default function Success(props: PageProps) {
                             </div>
                           </>
                         )}
-                        {locationToDisplay && !isCancelled && (
+                        {isConfirmedBooking &&
+                          (!customReceipt || customReceiptDetails?.showLocation) &&
+                          locationToDisplay &&
+                          !isCancelled && (
                           <>
-                            <div className="mt-3 font-medium">{t("where")}</div>
-                            <div className="col-span-2 mt-3" data-testid="where">
+                            <div className="font-medium">{t("where")}</div>
+                            <div className="col-span-2 mb-6 last:mb-0" data-testid="where">
                               {!rescheduleLocation || locationToDisplay === rescheduleLocationToDisplay ? (
                                 <DisplayLocation
                                   locationToDisplay={locationToDisplay}
                                   providerName={providerName}
+                                  customLabel={customLocationLabel}
                                 />
                               ) : (
                                 <>
-                                  {!!formerTime && (
-                                    <DisplayLocation
-                                      locationToDisplay={locationToDisplay}
-                                      providerName={providerName}
-                                      className="line-through"
-                                    />
-                                  )}
-
                                   <DisplayLocation
                                     locationToDisplay={rescheduleLocationToDisplay}
                                     providerName={rescheduleProviderName}
+                                    customLabel={rescheduleCustomLocationLabel}
                                   />
                                 </>
                               )}
                             </div>
                           </>
                         )}
+                        {receiptData.price && (!customReceipt || customReceiptDetails?.showPrice) ? (
+                          <>
+                            <div className="font-medium">{t("price")}</div>
+                            <div className="col-span-2 mb-6 last:mb-0" data-testid="booking-price">
+                              <Price
+                                price={receiptData.price}
+                                currency={receiptData.currency ?? eventType.currency ?? "usd"}
+                                displayAlternateSymbol={false}
+                              />
+                            </div>
+                          </>
+                        ) : null}
+                        {customReceipt && customReceiptDetails?.showDescription && eventType.description ? (
+                          <>
+                            <div className="font-medium">{t("description")}</div>
+                            <div className="col-span-2 mb-6 last:mb-0">
+                              <p className="wrap-break-word whitespace-pre-wrap">{eventType.description}</p>
+                            </div>
+                          </>
+                        ) : null}
                         {props.paymentStatus && (
                           <>
                             <div className="mt-3 font-medium">
@@ -725,7 +799,7 @@ export default function Success(props: PageProps) {
 
                         {rescheduledToUid ? <RescheduledToLink rescheduledToUid={rescheduledToUid} /> : null}
 
-                        {bookingInfo?.description && (
+                        {!customReceipt && bookingInfo?.description && (
                           <>
                             <div className="mt-9 font-medium">{t("additional_notes")}</div>
                             <div className="col-span-2 mb-2 mt-9">
@@ -798,6 +872,16 @@ export default function Success(props: PageProps) {
                               </div>
                             </>
                           )}
+                        {customReceipt?.body && (
+                          <div
+                            className="border-subtle text-default col-span-3 mt-4 border-t pt-6 [&_a]:text-blue-500 [&_a]:underline [&_h1]:mb-2 [&_h1]:text-2xl [&_h1]:font-semibold [&_h2]:mb-2 [&_h2]:text-xl [&_h2]:font-semibold [&_li]:ml-4 [&_ol]:mb-2 [&_p]:mb-2 [&_ul]:list-disc"
+                            data-testid="receipt-body"
+                            // biome-ignore lint/security/noDangerouslySetInnerHtml: Content is sanitized via markdownToSafeHTML
+                            dangerouslySetInnerHTML={{
+                              __html: markdownToSafeHTML(customReceipt.body),
+                            }}
+                          />
+                        )}
                       </div>
                       <div className="text-bookingdark dark:border-darkgray-200 mt-8 text-left dark:text-gray-300">
                         {eventType.bookingFields.map((field) => {
@@ -867,7 +951,7 @@ export default function Success(props: PageProps) {
                       isReschedulable &&
                       !isRerouting &&
                       canCancelOrReschedule &&
-                      (!isCancellationMode ? (
+                      (!isCancellationMode || isCancelDisabled ? (
                         <>
                           {/* Only show section if there's at least one actionable option */}
                           {((!props.recurringBookings &&
@@ -884,19 +968,28 @@ export default function Success(props: PageProps) {
                                 <>
                                   {!props.recurringBookings &&
                                     (!isBookingInPast || eventType.allowReschedulingPastBookings) &&
-                                    canReschedule &&
-                                    !isRescheduleDisabled && (
+                                    canReschedule && (
                                       <span className="text-default inline">
-                                        <Link
-                                          href={`/reschedule/${seatReferenceUid || bookingInfo?.uid}${
-                                            currentUserEmail
-                                              ? `?rescheduledBy=${encodeURIComponent(currentUserEmail)}`
-                                              : ""
-                                          }`}
-                                          className="underline"
-                                          data-testid="reschedule-link">
-                                          {t("reschedule")}
-                                        </Link>
+                                        {isRescheduleDisabled ? (
+                                          <span
+                                            className="text-subtle cursor-not-allowed underline opacity-70"
+                                            aria-disabled="true"
+                                            title={t("reschedule_disabled_minimum_notice")}
+                                            data-testid="reschedule-link">
+                                            {t("reschedule")}
+                                          </span>
+                                        ) : (
+                                          <Link
+                                            href={`/reschedule/${seatReferenceUid || bookingInfo?.uid}${
+                                              currentUserEmail
+                                                ? `?rescheduledBy=${encodeURIComponent(currentUserEmail)}`
+                                                : ""
+                                            }`}
+                                            className="underline"
+                                            data-testid="reschedule-link">
+                                            {t("reschedule")}
+                                          </Link>
+                                        )}
                                         {!isBookingInPast && canCancel && (
                                           <span className="mx-2">{t("or_lowercase")}</span>
                                         )}
@@ -908,8 +1001,15 @@ export default function Success(props: PageProps) {
                                       data-testid="cancel"
                                       className={classNames(
                                         "text-default underline",
+                                        isCancelDisabled && "text-subtle cursor-not-allowed opacity-70",
                                         props.recurringBookings && "ltr:mr-2 rtl:ml-2"
                                       )}
+                                      disabled={isCancelDisabled}
+                                      title={
+                                        isCancelDisabled
+                                          ? t("cancellation_disabled_minimum_notice")
+                                          : undefined
+                                      }
                                       onClick={() => setIsCancellationMode(true)}>
                                       {t("cancel")}
                                     </button>
@@ -1185,25 +1285,29 @@ const RescheduledToLink = ({ rescheduledToUid }: { rescheduledToUid: string }) =
 const DisplayLocation = ({
   locationToDisplay,
   providerName,
+  customLabel,
   className,
 }: {
   locationToDisplay: string;
   providerName?: string;
+  customLabel?: string;
   className?: string;
-}) =>
-  locationToDisplay.startsWith("http") ? (
+}) => {
+  const displayName = customLabel || undefined;
+  return locationToDisplay.startsWith("http") ? (
     <a
       href={locationToDisplay}
       target="_blank"
       title={locationToDisplay}
       className={classNames("text-default flex items-center gap-2", className)}
       rel="noreferrer">
-      {providerName || "Link"}
+      {displayName || providerName || "Link"}
       <ExternalLinkIcon className="text-default inline h-4 w-4" />
     </a>
   ) : (
-    <p className={className}>{locationToDisplay}</p>
+    <p className={className}>{displayName || locationToDisplay}</p>
   );
+};
 
 type RecurringBookingsProps = {
   eventType: PageProps["eventType"];
@@ -1223,7 +1327,6 @@ function RecurringBookings({
   date,
   allRemainingBookings,
   is24h,
-  isCancelled,
   tz,
 }: RecurringBookingsProps) {
   const [moreEventsVisible, setMoreEventsVisible] = useState(false);
@@ -1257,7 +1360,7 @@ function RecurringBookings({
         )}
         {eventType.recurringEvent?.count &&
           recurringBookingsSorted.slice(0, 4).map((dateStr: string, idx: number) => (
-            <div key={idx} className={classNames("mb-2", isCancelled ? "line-through" : "")}>
+            <div key={idx} className="mb-2">
               {formatToLocalizedDate(dayjs.utc(dateStr), language, "full", tz)}
               <br />
               {formatToLocalizedTime({
@@ -1274,10 +1377,7 @@ function RecurringBookings({
                 timeStyle: undefined,
                 hour12: !is24h,
                 timeZone: tz,
-              })}{" "}
-              <span className="text-bookinglight">
-                ({formatToLocalizedTimezone(dayjs.utc(dateStr), language, tz)})
-              </span>
+              })}
               {displayFlags[idx] && (
                 <>
                   {" "}
@@ -1298,7 +1398,7 @@ function RecurringBookings({
             <CollapsibleContent>
               {eventType.recurringEvent?.count &&
                 recurringBookingsSorted.slice(4).map((dateStr: string, idx: number) => (
-                  <div key={idx} className={classNames("mb-2", isCancelled ? "line-through" : "")}>
+                  <div key={idx} className="mb-2">
                     {formatToLocalizedDate(dayjs.utc(dateStr), language, "full", tz)}
                     <br />
                     {formatToLocalizedTime({
@@ -1313,10 +1413,7 @@ function RecurringBookings({
                       locale: language,
                       hour12: !is24h,
                       timeZone: tz,
-                    })}{" "}
-                    <span className="text-bookinglight">
-                      ({formatToLocalizedTimezone(dayjs.utc(dateStr), language, tz)})
-                    </span>
+                    })}
                     {displayFlags[idx + 4] && (
                       <>
                         {" "}
@@ -1335,7 +1432,7 @@ function RecurringBookings({
   }
 
   return (
-    <div className={classNames(isCancelled ? "line-through" : "")}>
+    <div>
       {formatToLocalizedDate(date, language, "full", tz)}
       <br />
       {formatToLocalizedTime({ date, locale: language, hour12: !is24h, timeZone: tz })} -{" "}
@@ -1344,8 +1441,7 @@ function RecurringBookings({
         locale: language,
         hour12: !is24h,
         timeZone: tz,
-      })}{" "}
-      <span className="text-bookinglight">({formatToLocalizedTimezone(date, language, tz)})</span>
+      })}
     </div>
   );
 }

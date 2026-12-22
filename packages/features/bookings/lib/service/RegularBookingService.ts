@@ -92,6 +92,8 @@ import { BookingActionMap, type BookingActionType, BookingEmailSmsHandler } from
 import { getAllCredentialsIncludeServiceAccountKey } from "../getAllCredentialsForUsersOnEvent/getAllCredentials";
 import { refreshCredentials } from "../getAllCredentialsForUsersOnEvent/refreshCredentials";
 import getBookingDataSchema from "../getBookingDataSchema";
+import { getEmailTemplateData } from "../getEmailTemplateData";
+import { getLocationCustomLabel } from "../getLocationCustomLabel";
 import type { LuckyUserService } from "../getLuckyUser";
 import { checkActiveBookingsLimitForBooker } from "../handleNewBooking/checkActiveBookingsLimitForBooker";
 import { checkIfBookerEmailIsBlocked } from "../handleNewBooking/checkIfBookerEmailIsBlocked";
@@ -577,6 +579,12 @@ async function handler(
           : {}),
       }
     : bookingData.metadata;
+
+  const emailTemplateData = getEmailTemplateData({
+    metadata: bookingMetadata,
+    eventPrice: eventType.price,
+    currency: eventType.currency,
+  });
 
   const {
     recurringCount,
@@ -1489,6 +1497,10 @@ async function handler(
     )
     .build();
 
+  evt.emailTemplateData = emailTemplateData;
+  evt.ownerMetadata = organizerUser.metadata;
+  evt.locationCustomLabel = getLocationCustomLabel(eventType.locations, evt.location ?? location);
+
   // data needed for triggering webhooks
   const eventTypeInfo: EventTypeInfo = {
     eventTitle: eventTypeTitleWithServiceOption,
@@ -2068,6 +2080,9 @@ async function handler(
     evt.appsStatus = handleAppsStatus(results, booking, reqAppsStatus);
 
     if (!noEmail && isConfirmedByDefault && !isDryRun) {
+      evt.emailTemplateData = emailTemplateData;
+      evt.ownerMetadata = organizerUser.metadata;
+      evt.locationCustomLabel = getLocationCustomLabel(eventType.locations, evt.location ?? location);
       await emailsAndSmsHandler.send({
         action: BookingActionMap.rescheduled,
         data: {
@@ -2194,6 +2209,9 @@ async function handler(
 
     if (!noEmail) {
       if (!isDryRun && !(eventType.seatsPerTimeSlot && rescheduleUid)) {
+        evt.emailTemplateData = emailTemplateData;
+        evt.ownerMetadata = organizerUser.metadata;
+        evt.locationCustomLabel = getLocationCustomLabel(eventType.locations, evt.location ?? location);
         await emailsAndSmsHandler.send({
           action: BookingActionMap.confirmed,
           data: {
@@ -2237,6 +2255,9 @@ async function handler(
       })
     );
     if (!isDryRun) {
+      evt.emailTemplateData = emailTemplateData;
+      evt.ownerMetadata = organizerUser.metadata;
+      evt.locationCustomLabel = getLocationCustomLabel(eventType.locations, evt.location ?? location);
       await emailsAndSmsHandler.send({
         action: BookingActionMap.requested,
         data: { evt, attendees: attendeesList, eventType, additionalNotes },

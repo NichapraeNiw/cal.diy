@@ -152,9 +152,50 @@ export const serviceOptionSchema = z.object({
 
 export type ServiceOption = z.infer<typeof serviceOptionSchema>;
 
+export const emailTemplateDetailsSchema = z.object({
+  showEventTitle: z.boolean().optional(),
+  showSubcategory: z.boolean().optional(),
+  showDateTime: z.boolean().optional(),
+  showPrice: z.boolean().optional(),
+  showLocation: z.boolean().optional(),
+  showDescription: z.boolean().optional(),
+  showWho: z.boolean().optional(),
+});
+
+export type EmailTemplateDetails = z.infer<typeof emailTemplateDetailsSchema>;
+
+export const emailTemplateSchema = z.object({
+  title: z.string().nullable().optional(),
+  subtitle: z.string().nullable().optional(),
+  body: z.string().nullable().optional(),
+  details: emailTemplateDetailsSchema.optional(),
+  // Legacy flat fields (kept for backwards compatibility with saved metadata)
+  subject: z.string().nullable().optional(),
+  showTitle: z.boolean().optional(),
+  showEventTitle: z.boolean().optional(),
+  showSubcategory: z.boolean().optional(),
+  showDateTime: z.boolean().optional(),
+  showPrice: z.boolean().optional(),
+  showLocation: z.boolean().optional(),
+  showDescription: z.boolean().optional(),
+  showWho: z.boolean().optional(),
+});
+
+export type EmailTemplate = z.infer<typeof emailTemplateSchema>;
+
+export const emailTemplatesSchema = z.object({
+  confirmation: emailTemplateSchema.optional(),
+  request: emailTemplateSchema.optional(),
+  reschedule: emailTemplateSchema.optional(),
+  cancellation: emailTemplateSchema.optional(),
+});
+
+export type EmailTemplates = z.infer<typeof emailTemplatesSchema>;
+
 const _eventTypeMetaDataSchemaWithoutApps = z.object({
   smartContractAddress: z.string().optional(),
   serviceOptions: z.array(serviceOptionSchema).optional(),
+  minimumCancellationNotice: z.number().int().min(0).nullable().optional(),
   blockchainId: z.number().optional(),
   multipleDuration: z.number().array().optional(),
   hideDurationSelectorInBookingPage: z.boolean().optional(),
@@ -177,6 +218,7 @@ const _eventTypeMetaDataSchemaWithoutApps = z.object({
         .optional(),
     })
     .optional(),
+  emailTemplates: emailTemplatesSchema.optional(),
   managedEventConfig: z
     .object({
       unlockedFields: z.custom<{ [k in keyof Omit<Prisma.EventTypeSelect, "id">]: true }>().optional(),
@@ -412,6 +454,7 @@ export const userMetadata = z
     defaultConferencingApp: schemaDefaultConferencingApp.optional(),
     defaultBookerLayouts: bookerLayouts.optional(),
     profileTheme: profileThemeSchema.optional(),
+    emailTemplates: emailTemplatesSchema.optional(),
     emailChangeWaitingForVerification: z
       .string()
       .transform((data) => data.toLowerCase())

@@ -39,13 +39,11 @@ function buildBookingHref({
   slug,
   query,
   optionId,
-  optionName,
 }: {
   username: string | null | undefined;
   slug: string;
   query: Record<string, string | string[]>;
   optionId: string;
-  optionName: string;
 }) {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(query)) {
@@ -56,9 +54,6 @@ function buildBookingHref({
     }
   }
   params.set("option", optionId);
-  if (!params.has("notes")) {
-    params.set("notes", `Selected option: ${optionName}`);
-  }
   return `/${username}/${slug}?${params.toString()}`;
 }
 
@@ -256,7 +251,6 @@ export function EventOptionsDialog({
                 slug: eventType.slug,
                 query,
                 optionId: selectedOption.key,
-                optionName: selectedOption.name,
               })}
               prefetch={false}
               onClick={onClose}

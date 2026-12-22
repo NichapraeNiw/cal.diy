@@ -65,17 +65,23 @@ export default class AttendeeScheduledEmail extends BaseEmail {
   }
 
   protected getTextBody(title = "", subtitle = "emailed_you_and_any_other_attendees"): string {
+    const customTemplate = this.calEvent.customEmailTemplate;
+    const resolvedTitle =
+      customTemplate?.title ||
+      this.t(
+        title
+          ? title
+          : this.calEvent.recurringEvent?.count
+            ? "your_event_has_been_scheduled_recurring"
+            : "your_event_has_been_scheduled"
+      );
+    const resolvedSubtitle = customTemplate?.subtitle || this.t(subtitle);
     return `
-${this.t(
-  title
-    ? title
-    : this.calEvent.recurringEvent?.count
-      ? "your_event_has_been_scheduled_recurring"
-      : "your_event_has_been_scheduled"
-)}
-${this.t(subtitle)}
+${resolvedTitle}
+${resolvedSubtitle}
 
 ${getRichDescription(this.calEvent, this.t)}
+${customTemplate?.body ? `\n\n${customTemplate.body}` : ""}
 `.trim();
   }
 

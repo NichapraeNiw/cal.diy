@@ -45,6 +45,9 @@ import type {
   CancelRegularBookingData,
   HandleCancelBookingResponse,
 } from "./dto/BookingCancel";
+import { getEmailTemplateData } from "./getEmailTemplateData";
+import { getMinimumCancellationNotice } from "./getMinimumCancellationNotice";
+import { isWithinMinimumRescheduleNotice } from "./reschedule/isWithinMinimumRescheduleNotice";
 import { getAllCredentialsIncludeServiceAccountKey } from "./getAllCredentialsForUsersOnEvent/getAllCredentials";
 import { getBookingToDelete } from "./getBookingToDelete";
 import cancelAttendeeSeat from "./handleSeats/cancel/cancelAttendeeSeat";
@@ -152,6 +155,14 @@ async function handler(input: CancelBookingInput, dependencies?: Dependencies) {
 
   const isCancellationUserHost =
     bookingToDelete.userId === userId || bookingToDelete.user.email === cancelledBy;
+
+  const minimumCancellationNotice = getMinimumCancellationNotice(bookingToDelete.eventType?.metadata);
+  if (isWithinMinimumRescheduleNotice(bookingToDelete.startTime, minimumCancellationNotice)) {
+    throw new HttpError({
+      statusCode: 400,
+      message: "Cancellation is not allowed within the minimum notice period before the event",
+    });
+  }
 
   const isReasonRequired = isCancellationReasonRequired(
     bookingToDelete.eventType?.requiresCancellationReason,
@@ -277,6 +288,12 @@ async function handler(input: CancelBookingInput, dependencies?: Dependencies) {
     seatsShowAttendees: bookingToDelete.eventType?.seatsShowAttendees,
     iCalUID: bookingToDelete.iCalUID,
     iCalSequence: bookingToDelete.iCalSequence + 1,
+    emailTemplateData: getEmailTemplateData({
+      metadata: bookingToDelete.metadata,
+      eventPrice: bookingToDelete.eventType?.price,
+      currency: bookingToDelete.eventType?.currency,
+    }),
+    ownerMetadata: bookingToDelete.user?.metadata,
     platformClientId,
     platformRescheduleUrl,
     platformCancelUrl,

@@ -1,3 +1,4 @@
+import { getMinimumCancellationNotice } from "@calcom/features/bookings/lib/getMinimumCancellationNotice";
 import { isWithinMinimumRescheduleNotice } from "@calcom/features/bookings/lib/reschedule/isWithinMinimumRescheduleNotice";
 import { BookingStatus, SchedulingType } from "@calcom/prisma/enums";
 import type { ActionType } from "@calcom/ui/components/table";
@@ -260,8 +261,20 @@ export function isActionDisabled(actionId: string, context: BookingActionContext
         isDisabledRescheduling ||
         isWithinMinimumNotice
       );
-    case "cancel":
-      return isDisabledCancelling || isBookingInPast || isCancelled || isRejected;
+    case "cancel": {
+      const isUserOrganizer =
+        !isAttendee &&
+        booking.loggedInUser?.userId &&
+        booking.user?.id &&
+        booking.loggedInUser.userId === booking.user.id;
+      const isWithinMinimumNotice =
+        !isUserOrganizer &&
+        isWithinMinimumRescheduleNotice(
+          new Date(booking.startTime),
+          getMinimumCancellationNotice(booking.eventType.metadata)
+        );
+      return isDisabledCancelling || isBookingInPast || isCancelled || isRejected || isWithinMinimumNotice;
+    }
     case "view_recordings":
       return !(isBookingInPast && booking.status === BookingStatus.ACCEPTED && context.isCalVideoLocation);
     case "meeting_session_details":

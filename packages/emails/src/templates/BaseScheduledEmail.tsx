@@ -1,5 +1,6 @@
 import dayjs from "@calcom/dayjs";
 import { formatPrice } from "@calcom/lib/currencyConversions";
+import { markdownToSafeHTML } from "@calcom/lib/markdownToSafeHTML";
 import { TimeFormat } from "@calcom/lib/timeFormat";
 import type { CalendarEvent, Person } from "@calcom/types/Calendar";
 import type { TFunction } from "i18next";
@@ -32,6 +33,23 @@ export const BaseScheduledEmail = (
 
   const timeFormat = timeFormat_ ?? TimeFormat.TWELVE_HOUR;
 
+  const customTemplate = props.calEvent.customEmailTemplate;
+  const customDetails = {
+    showEventTitle: customTemplate?.details?.showEventTitle ?? true,
+    showSubcategory: customTemplate?.details?.showSubcategory ?? true,
+    showDateTime: customTemplate?.details?.showDateTime ?? true,
+    showPrice: customTemplate?.details?.showPrice ?? true,
+    showLocation: customTemplate?.details?.showLocation ?? false,
+    showDescription: customTemplate?.details?.showDescription ?? false,
+    showWho: customTemplate?.details?.showWho ?? false,
+  };
+  const templateData = props.calEvent.emailTemplateData;
+  const subcategoryName = templateData?.subcategoryName;
+  const price =
+    typeof templateData?.price === "number" && templateData.price > 0
+      ? formatPrice(templateData.price, templateData.currency ?? undefined, locale)
+      : undefined;
+
   function getRecipientStart(format: string) {
     return dayjs(props.calEvent.startTime).tz(timeZone).format(format);
   }
@@ -50,15 +68,26 @@ export const BaseScheduledEmail = (
   });
 
   let rescheduledBy = props.calEvent.rescheduledBy;
-  if (
-    rescheduledBy &&
-    rescheduledBy === props.calEvent.organizer.email &&
-    props.calEvent.hideOrganizerEmail
-  ) {
-    const personWhoRescheduled = [props.calEvent.organizer, ...props.calEvent.attendees].find(
-      (person) => person.email === rescheduledBy
+  if (rescheduledBy) {
+    const people = [
+      props.calEvent.organizer,
+      ...(props.calEvent.team?.members ?? []),
+      ...props.calEvent.attendees,
+    ];
+    const normalized = rescheduledBy.toLowerCase();
+    const match = people.find(
+      (person) =>
+        person.email?.toLowerCase() === normalized || person.name?.toLowerCase() === normalized
     );
-    rescheduledBy = personWhoRescheduled?.name;
+    const display = match?.name || match?.email || rescheduledBy;
+    if (
+      rescheduledBy === props.calEvent.organizer.email &&
+      props.calEvent.hideOrganizerEmail
+    ) {
+      rescheduledBy = match?.name || undefined;
+    } else {
+      rescheduledBy = display;
+    }
   }
 
   return (
@@ -66,19 +95,26 @@ export const BaseScheduledEmail = (
       hideLogo={Boolean(props.calEvent.platformClientId) || Boolean(props.calEvent.hideBranding)}
       headerType={props.headerType || "checkCircle"}
       subject={props.subject || subject}
-      title={t(
-        props.title
-          ? props.title
-          : props.calEvent.recurringEvent?.count
-            ? "your_event_has_been_scheduled_recurring"
-            : "your_event_has_been_scheduled"
-      )}
+      title={
+        customTemplate?.title ||
+        t(
+          props.title
+            ? props.title
+            : props.calEvent.recurringEvent?.count
+              ? "your_event_has_been_scheduled_recurring"
+              : "your_event_has_been_scheduled"
+        )
+      }
       callToAction={
         props.callToAction === null
           ? null
           : props.callToAction || <ManageLink attendee={props.attendee} calEvent={props.calEvent} />
       }
-      subtitle={props.subtitle || <>{t("emailed_you_and_any_other_attendees")}</>}>
+      subtitle={
+        customTemplate?.subtitle
+          ? customTemplate.subtitle
+          : props.subtitle || <>{t("emailed_you_and_any_other_attendees")}</>
+      }>
       {props.calEvent.rejectionReason && (
         <>
           <Info label={t("rejection_reason")} description={props.calEvent.rejectionReason} withSpacer />
@@ -120,12 +156,71 @@ export const BaseScheduledEmail = (
         </>
       )}
       {rescheduledBy && <Info label={t("rescheduled_by")} description={rescheduledBy} withSpacer />}
-      <Info label={t("what")} description={props.calEvent.title} withSpacer />
-      <WhenInfo timeFormat={timeFormat} calEvent={props.calEvent} t={t} timeZone={timeZone} locale={locale} />
-      <WhoInfo calEvent={props.calEvent} t={t} />
-      <LocationInfo calEvent={props.calEvent} t={t} />
-      <Info label={t("description")} description={props.calEvent.description} withSpacer formatted />
-      <Info label={t("additional_notes")} description={props.calEvent.additionalNotes} withSpacer />
+      {customTemplate ? (
+        <>
+          {customDetails.showEventTitle && (
+            <Info
+              label={t("service")}
+              description={`${props.calEvent.title}${subcategoryName ? `\n${subcategoryName}` : ""}`}
+              withSpacer
+            />
+          )}
+          {customDetails.showPrice && price && <Info label={t("price")} description={price} withSpacer />}
+          {customDetails.showDateTime && (
+            <WhenInfo
+              timeFormat={timeFormat}
+              calEvent={props.calEvent}
+              t={t}
+              timeZone={timeZone}
+              locale={locale}
+              hideTimeZone
+              disableLineThrough
+              labelOverride={t("receipt_date_and_time")}
+            />
+          )}
+          {customDetails.showLocation && <LocationInfo calEvent={props.calEvent} t={t} />}
+          {customDetails.showDescription && (
+            <Info label={t("description")} description={props.calEvent.description} withSpacer formatted />
+          )}
+          {customTemplate.body && (
+            <div
+              style={{
+                marginTop: 16,
+                color: "#101010",
+                fontWeight: 400,
+                lineHeight: "24px",
+              }}
+              // biome-ignore lint/security/noDangerouslySetInnerHtml: Content is sanitized via markdownToSafeHTML
+              dangerouslySetInnerHTML={{
+                __html: markdownToSafeHTML(customTemplate.body)
+                  .replaceAll(
+                    "<p>",
+                    '<p style="color:#101010;font-weight:400;line-height:24px;margin:0 0 8px 0;">'
+                  )
+                  .replaceAll(
+                    "<li>",
+                    '<li style="color:#101010;font-weight:400;line-height:24px;">'
+                  ),
+              }}
+            />
+          )}
+        </>
+      ) : (
+        <>
+          <Info label={t("what")} description={props.calEvent.title} withSpacer />
+          <WhenInfo
+            timeFormat={timeFormat}
+            calEvent={props.calEvent}
+            t={t}
+            timeZone={timeZone}
+            locale={locale}
+          />
+          <WhoInfo calEvent={props.calEvent} t={t} />
+          <LocationInfo calEvent={props.calEvent} t={t} />
+          <Info label={t("description")} description={props.calEvent.description} withSpacer formatted />
+          <Info label={t("additional_notes")} description={props.calEvent.additionalNotes} withSpacer />
+        </>
+      )}
       {props.includeAppsStatus && <AppsStatus calEvent={props.calEvent} t={t} />}
       {props.isOrganizer && props.calEvent.assignmentReason && (
         <Info

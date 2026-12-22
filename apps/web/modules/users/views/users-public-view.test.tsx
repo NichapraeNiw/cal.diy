@@ -138,6 +138,6 @@ describe("UserPage Component", () => {
     const href = continueLink.getAttribute("href") ?? "";
     expect(href.startsWith("/john/vanilla?")).toBe(true);
     expect(href).toContain("option=bottom");
-    expect(href).toContain("notes=Selected+option%3A+Vanilla+set+%2B+bottom+lashes");
+    expect(href).not.toContain("notes=");
   });
 });

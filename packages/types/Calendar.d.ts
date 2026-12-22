@@ -231,6 +231,31 @@ export interface CalendarEvent {
     category: string; // Translated label like "Routed", "Reassigned", etc.
     details?: string | null; // The detailed reason string
   } | null;
+  /** Data used to render customizable email receipts (selected subcategory, price). */
+  emailTemplateData?: {
+    subcategoryName?: string | null;
+    price?: number | null;
+    currency?: string | null;
+  };
+  /** Raw user metadata of the organizer (used to resolve profile-level receipt templates). */
+  ownerMetadata?: unknown;
+  /** Custom display label configured for the event's location. */
+  locationCustomLabel?: string | null;
+  /** Resolved custom email template (set by the email manager before sending). */
+  customEmailTemplate?: {
+    title?: string;
+    subtitle?: string;
+    body?: string;
+    details?: {
+      showEventTitle?: boolean;
+      showSubcategory?: boolean;
+      showDateTime?: boolean;
+      showPrice?: boolean;
+      showLocation?: boolean;
+      showDescription?: boolean;
+      showWho?: boolean;
+    };
+  };
 }
 
 export interface EntryPoint {

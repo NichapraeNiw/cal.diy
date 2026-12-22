@@ -24,6 +24,7 @@ export async function getBookingToDelete(id: number | undefined, uid: string | u
           locale: true,
           isPlatformManaged: true,
           hideBranding: true,
+          metadata: true,
           profiles: {
             select: {
               organizationId: true,

@@ -1,8 +1,9 @@
-import { default as cloneDeep } from "lodash/cloneDeep";
-import type { z } from "zod";
-
 import dayjs from "@calcom/dayjs";
 import type BaseEmail from "@calcom/emails/templates/_base-email";
+import {
+  type EmailTemplateKind,
+  getReceiptEmailTemplate,
+} from "@calcom/features/eventtypes/lib/emailTemplates";
 import type { EventNameObjectType } from "@calcom/features/eventtypes/lib/eventNaming";
 import { getEventName } from "@calcom/features/eventtypes/lib/eventNaming";
 import { formatCalEvent } from "@calcom/lib/formatCalendarEvent";
@@ -12,7 +13,8 @@ import { withReporting } from "@calcom/lib/sentryWrapper";
 import { prisma } from "@calcom/prisma";
 import type { EventTypeMetaDataSchema } from "@calcom/prisma/zod-utils";
 import type { CalendarEvent, Person } from "@calcom/types/Calendar";
-
+import { default as cloneDeep } from "lodash/cloneDeep";
+import type { z } from "zod";
 import AwaitingPaymentSMS from "../sms/attendee/awaiting-payment-sms";
 import CancelledSeatSMS from "../sms/attendee/cancelled-seat-sms";
 import EventCancelledSMS from "../sms/attendee/event-cancelled-sms";
@@ -76,6 +78,22 @@ const eventTypeDisableHostEmail = (metadata?: EventTypeMetadata) => {
   return !!metadata?.disableStandardEmails?.all?.host;
 };
 
+function attachEmailTemplate(
+  calEvent: CalendarEvent,
+  metadata: EventTypeMetadata | undefined,
+  kind: EmailTemplateKind
+) {
+  const customEmailTemplate = getReceiptEmailTemplate({
+    ownerMetadata: calEvent.ownerMetadata,
+    eventTypeMetadata: metadata,
+    kind,
+  });
+  if (customEmailTemplate) {
+    calEvent.customEmailTemplate = customEmailTemplate;
+  }
+  return calEvent;
+}
+
 const _sendScheduledEmailsAndSMS = async (
   calEvent: CalendarEvent,
   eventNameObject?: EventNameObjectType,
@@ -83,7 +101,7 @@ const _sendScheduledEmailsAndSMS = async (
   attendeeEmailDisabled?: boolean,
   eventTypeMetadata?: EventTypeMetadata
 ) => {
-  const formattedCalEvent = formatCalEvent(calEvent);
+  const formattedCalEvent = attachEmailTemplate(formatCalEvent(calEvent), eventTypeMetadata, "confirmation");
   const emailsToSend: Promise<unknown>[] = [];
   const organizationSettings = await fetchOrganizationEmailSettings(calEvent.organizationId);
 
@@ -167,7 +185,7 @@ export const sendRoundRobinRescheduledEmailsAndSMS = async (
   teamMembersAndAttendees: Person[],
   eventTypeMetadata?: EventTypeMetadata
 ) => {
-  const calendarEvent = formatCalEvent(calEvent);
+  const calendarEvent = attachEmailTemplate(formatCalEvent(calEvent), eventTypeMetadata, "reschedule");
   const emailsAndSMSToSend: Promise<unknown>[] = [];
   const successfullyReScheduledSMS = new EventSuccessfullyReScheduledSMS(calEvent);
   const organizationSettings = await fetchOrganizationEmailSettings(calEvent.organizationId);
@@ -236,7 +254,7 @@ export const sendRoundRobinCancelledEmailsAndSMS = async (
   reassignedTo?: { name: string | null; email: string; reason?: string }
 ) => {
   if (eventTypeDisableHostEmail(eventTypeMetadata)) return;
-  const calendarEvent = formatCalEvent(calEvent);
+  const calendarEvent = attachEmailTemplate(formatCalEvent(calEvent), eventTypeMetadata, "cancellation");
   const emailsAndSMSToSend: Promise<unknown>[] = [];
   const successfullyReScheduledSMS = new EventCancelledSMS(calEvent);
   for (const teamMember of members) {
@@ -284,7 +302,7 @@ const _sendRescheduledEmailsAndSMS = async (
   calEvent: CalendarEvent,
   eventTypeMetadata?: EventTypeMetadata
 ) => {
-  const calendarEvent = formatCalEvent(calEvent);
+  const calendarEvent = attachEmailTemplate(formatCalEvent(calEvent), eventTypeMetadata, "reschedule");
   const emailsToSend: Promise<unknown>[] = [];
   const organizationSettings = await fetchOrganizationEmailSettings(calEvent.organizationId);
 
@@ -331,7 +349,7 @@ export const sendRescheduledSeatEmailAndSMS = async (
   attendee: Person,
   eventTypeMetadata?: EventTypeMetadata
 ) => {
-  const calendarEvent = formatCalEvent(calEvent);
+  const calendarEvent = attachEmailTemplate(formatCalEvent(calEvent), eventTypeMetadata, "reschedule");
 
   const clonedCalEvent = cloneDeep(calendarEvent);
   const emailsToSend: Promise<unknown>[] = [];
@@ -368,7 +386,7 @@ export const sendScheduledSeatsEmailsAndSMS = async (
   attendeeEmailDisabled?: boolean,
   eventTypeMetadata?: EventTypeMetadata
 ) => {
-  const calendarEvent = formatCalEvent(calEvent);
+  const calendarEvent = attachEmailTemplate(formatCalEvent(calEvent), eventTypeMetadata, "confirmation");
 
   const emailsToSend: Promise<unknown>[] = [];
   const organizationSettings = await fetchOrganizationEmailSettings(calEvent.organizationId);
@@ -413,7 +431,7 @@ export const sendCancelledSeatEmailsAndSMS = async (
   cancelledAttendee: Person,
   eventTypeMetadata?: EventTypeMetadata
 ) => {
-  const formattedCalEvent = formatCalEvent(calEvent);
+  const formattedCalEvent = attachEmailTemplate(formatCalEvent(calEvent), eventTypeMetadata, "cancellation");
   const clonedCalEvent = cloneDeep(formattedCalEvent);
   const emailsToSend: Promise<unknown>[] = [];
   const organizationSettings = await fetchOrganizationEmailSettings(calEvent.organizationId);
@@ -438,7 +456,7 @@ export const sendCancelledSeatEmailsAndSMS = async (
 
 const _sendOrganizerRequestEmail = async (calEvent: CalendarEvent, eventTypeMetadata?: EventTypeMetadata) => {
   if (eventTypeDisableHostEmail(eventTypeMetadata)) return;
-  const calendarEvent = formatCalEvent(calEvent);
+  const calendarEvent = attachEmailTemplate(formatCalEvent(calEvent), eventTypeMetadata, "request");
 
   const emailsToSend: Promise<unknown>[] = [];
 
@@ -466,7 +484,7 @@ const _sendAttendeeRequestEmailAndSMS = async (
   const organizationSettings = await fetchOrganizationEmailSettings(calEvent.organizationId);
   if (shouldSkipAttendeeEmailWithSettings(eventTypeMetadata, organizationSettings, EmailType.REQUEST)) return;
 
-  const calendarEvent = formatCalEvent(calEvent);
+  const calendarEvent = attachEmailTemplate(formatCalEvent(calEvent), eventTypeMetadata, "request");
   await sendEmail(() => new AttendeeRequestEmail(calendarEvent, attendee));
   const eventRequestSms = new EventRequestSMS(calendarEvent);
   await eventRequestSms.sendSMSToAttendee(attendee);
@@ -503,7 +521,7 @@ export const sendCancelledEmailsAndSMS = async (
   eventNameObject: Pick<EventNameObjectType, "eventName">,
   eventTypeMetadata?: EventTypeMetadata
 ) => {
-  const calendarEvent = formatCalEvent(calEvent);
+  const calendarEvent = attachEmailTemplate(formatCalEvent(calEvent), eventTypeMetadata, "cancellation");
   const emailsToSend: Promise<unknown>[] = [];
   const calEventLength = calendarEvent.length;
   const eventDuration = dayjs(calEvent.endTime).diff(calEvent.startTime, "minutes");

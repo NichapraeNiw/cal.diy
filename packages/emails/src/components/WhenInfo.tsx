@@ -37,8 +37,20 @@ export function WhenInfo(props: {
   t: TFunction;
   locale: string;
   timeFormat: TimeFormat;
+  hideTimeZone?: boolean;
+  disableLineThrough?: boolean;
+  labelOverride?: string;
 }) {
-  const { timeZone, t, calEvent: { recurringEvent } = {}, locale, timeFormat } = props;
+  const {
+    timeZone,
+    t,
+    calEvent: { recurringEvent } = {},
+    locale,
+    timeFormat,
+    hideTimeZone = false,
+    disableLineThrough = false,
+    labelOverride,
+  } = props;
 
   function getRecipientStart(format: string) {
     return dayjs(props.calEvent.startTime).tz(timeZone).locale(locale).format(format);
@@ -56,15 +68,23 @@ export function WhenInfo(props: {
   return (
     <div>
       <Info
-        label={`${t("when")} ${recurringInfo !== "" ? ` - ${recurringInfo}` : ""}`}
+        label={`${labelOverride ?? t("when")} ${recurringInfo !== "" ? ` - ${recurringInfo}` : ""}`}
         lineThrough={
-          !!props.calEvent.cancellationReason && !props.calEvent.cancellationReason.includes("$RCH$")
+          disableLineThrough
+            ? false
+            : !!props.calEvent.cancellationReason &&
+              !props.calEvent.cancellationReason.includes("$RCH$")
         }
         description={
           <span data-testid="when">
             {recurringEvent?.count ? `${t("starting")} ` : ""}
-            {getRecipientStart(`dddd, LL | ${timeFormat}`)} - {getRecipientEnd(timeFormat)}{" "}
-            <span style={{ color: "#4B5563" }}>({timeZone})</span>
+            {getRecipientStart(`dddd, LL | ${timeFormat}`)} - {getRecipientEnd(timeFormat)}
+            {!hideTimeZone && (
+              <>
+                {" "}
+                <span style={{ color: "#4B5563" }}>({timeZone})</span>
+              </>
+            )}
           </span>
         }
         withSpacer
