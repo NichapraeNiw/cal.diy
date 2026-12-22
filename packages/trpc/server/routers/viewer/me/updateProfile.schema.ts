@@ -13,6 +13,8 @@ export type TUpdateUserMetadataAllowedKeys = {
   defaultBookerLayouts?: z.infer<typeof bookerLayouts>;
   profileTheme?: z.infer<typeof profileThemeSchema>;
   emailTemplates?: z.infer<typeof emailTemplatesSchema>;
+  bookingPolicy?: string;
+  brandLogo?: string | null;
 };
 
 export const updateUserMetadataAllowedKeys: z.ZodType<TUpdateUserMetadataAllowedKeys> = z.object({
@@ -20,6 +22,8 @@ export const updateUserMetadataAllowedKeys: z.ZodType<TUpdateUserMetadataAllowed
   defaultBookerLayouts: bookerLayouts.optional(),
   profileTheme: profileThemeSchema.optional(),
   emailTemplates: emailTemplatesSchema.optional(),
+  bookingPolicy: z.string().max(50_000).optional(),
+  brandLogo: z.string().max(4_000_000).nullable().optional(),
 });
 
 export type TUpdateProfileInputSchemaInput = {

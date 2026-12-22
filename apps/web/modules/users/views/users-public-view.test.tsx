@@ -19,6 +19,7 @@ function mockedUserPageComponentProps(
   return {
     themeBasis: "dark",
     safeBio: "My Bio",
+    bookingPolicyHtml: "<p>Policy content</p>",
     profileTheme: resolveProfileTheme(),
     profile: {
       name: "John Doe",
@@ -106,6 +107,25 @@ describe("UserPage Component", () => {
     });
 
     expect(() => render(<UserPage {...mockData.props} />)).not.toThrow();
+  });
+
+  it("opens the booking policy modal from the View the Policy button", () => {
+    vi.mocked(useRouterQuery).mockReturnValue({});
+
+    render(
+      <UserPage
+        {...mockedUserPageComponentProps({
+          bookingPolicyHtml: "<p>Please arrive 10 minutes early.</p>",
+        })}
+      />
+    );
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(screen.getByTestId("view-policy-button"));
+
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.getAttribute("aria-labelledby")).toBe("policy-dialog-title");
+    expect(screen.getByText("Please arrive 10 minutes early.")).toBeTruthy();
   });
 
   it("shows service options on click and continues to booking with the selected option", () => {

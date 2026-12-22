@@ -1,3 +1,4 @@
+import { getCustomBrandLogo } from "@calcom/features/profile/lib/getCustomBrandLogo";
 import {
   ANDROID_CHROME_ICON_192,
   ANDROID_CHROME_ICON_256,
@@ -181,6 +182,23 @@ async function getHandler(request: NextRequest) {
   }
 
   const [subdomain] = domains;
+  const customBrandLogo = await getCustomBrandLogo();
+  if (customBrandLogo) {
+    const dataUrlMatch = customBrandLogo.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+    if (dataUrlMatch) {
+      const [, contentType, base64] = dataUrlMatch;
+      const imageBuffer = Buffer.from(base64, "base64");
+      return new NextResponse(imageBuffer, {
+        headers: {
+          "Content-Type": contentType,
+          "Content-Length": imageBuffer.length.toString(),
+          "Cache-Control": "no-store",
+        },
+        status: 200,
+      });
+    }
+  }
+
   const teamLogos = await getTeamLogos(subdomain, isValidOrgDomain);
 
   // Resolve all icon types to team logos, falling back to Cal.diy defaults.

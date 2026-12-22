@@ -422,3 +422,8 @@ html[dir="rtl"] .react-tel-input .flag-dropdown {
   left: auto !important;
   right: 0 !important;
 }
+
+/* Preserve uploaded brand logo colors in dark mode. */
+html[data-custom-brand-logo="true"] .logo img {
+  filter: none !important;
+}

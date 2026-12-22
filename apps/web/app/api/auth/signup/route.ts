@@ -27,8 +27,10 @@ async function ensureSignupIsEnabled(body: Record<string, string>) {
 
   const featuresRepository = new FeaturesRepository(prisma);
   const signupDisabled = await featuresRepository.checkIfFeatureIsEnabledGlobally("disable-signup");
+  const existingUser = await prisma.user.findFirst({ select: { id: true } });
 
-  if (process.env.NEXT_PUBLIC_DISABLE_SIGNUP === "true" || signupDisabled) {
+  // Once the instance has a user, only admins may add accounts through the admin panel.
+  if (process.env.NEXT_PUBLIC_DISABLE_SIGNUP === "true" || signupDisabled || existingUser) {
     throw new HttpError({
       statusCode: 403,
       message: "Signup is disabled",

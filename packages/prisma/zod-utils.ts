@@ -455,6 +455,8 @@ export const userMetadata = z
     defaultBookerLayouts: bookerLayouts.optional(),
     profileTheme: profileThemeSchema.optional(),
     emailTemplates: emailTemplatesSchema.optional(),
+    bookingPolicy: z.string().max(50_000).optional(),
+    brandLogo: z.string().max(4_000_000).nullable().optional(),
     emailChangeWaitingForVerification: z
       .string()
       .transform((data) => data.toLowerCase())

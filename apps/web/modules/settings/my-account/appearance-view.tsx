@@ -24,6 +24,7 @@ import { Controller, useForm } from "react-hook-form";
 import type { z } from "zod";
 import { BookerLayoutSelector } from "~/settings/components/BookerLayoutSelector";
 import { ProfileThemeSettings } from "~/settings/my-account/profile-theme-settings";
+import { SiteLogoSettings } from "~/settings/my-account/site-logo-settings";
 
 const useBrandColors = (
   currentTheme: string | null,
@@ -205,6 +206,8 @@ const AppearanceView = ({
       </Form>
 
       <ProfileThemeSettings name={user.name} username={user.username} metadata={user.metadata} />
+
+      <SiteLogoSettings metadata={user.metadata} />
 
       {isApartOfOrganization ? null : (
         <>

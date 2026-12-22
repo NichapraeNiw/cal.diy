@@ -6,6 +6,7 @@ import {
   useEmbedStyles,
   useIsEmbed,
 } from "@calcom/embed-core/embed-iframe";
+import type { ResolvedProfileTheme } from "@calcom/features/profile/lib/profileTheme";
 import {
   getProfileHeadingFontFamily,
   getProfileSubheadingFontFamily,
@@ -26,17 +27,104 @@ import classNames from "classnames";
 import type { InferGetServerSidePropsType } from "next";
 import Link from "next/link";
 import type { MouseEvent } from "react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Toaster } from "sonner";
 
 export type PageProps = InferGetServerSidePropsType<typeof getServerSideProps>;
 type ProfileEventType = PageProps["eventTypes"][number];
 
+function PolicyDialog({
+  html,
+  theme,
+  onClose,
+}: {
+  html: string;
+  theme: ResolvedProfileTheme;
+  onClose: () => void;
+}) {
+  const { t } = useLocale();
+  const borderColor = hexToRgba(theme.accent, 0.14);
+  const mutedTextColor = hexToRgba(theme.text, 0.55);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [onClose]);
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
+      <button
+        type="button"
+        aria-label={t("close")}
+        tabIndex={-1}
+        onClick={onClose}
+        className="absolute inset-0 h-full w-full cursor-default bg-black/45 backdrop-blur-[2px]"
+      />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="policy-dialog-title"
+        className="relative z-10 flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl shadow-2xl sm:rounded-3xl"
+        style={{
+          backgroundColor: theme.card,
+          color: theme.text,
+          border: `1px solid ${borderColor}`,
+        }}>
+        <div
+          className="flex items-center justify-between gap-3 border-b px-5 py-4 sm:px-6"
+          style={{ borderColor }}>
+          <div>
+            <h2
+              id="policy-dialog-title"
+              className="text-[22px] font-semibold leading-tight tracking-[0.04em]"
+              style={{ fontFamily: getProfileHeadingFontFamily(theme.headingFont) }}>
+              {t("policy")}
+            </h2>
+            <p className="mt-0.5 text-[12px]" style={{ color: mutedTextColor }}>
+              {t("policy_modal_subtitle")}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t("close")}
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xl leading-none transition hover:opacity-70"
+            style={{ backgroundColor: hexToRgba(theme.accent, 0.1), color: theme.accent }}>
+            ×
+          </button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6">
+          {html ? (
+            // biome-ignore lint/security/noDangerouslySetInnerHtml: Content is sanitized via markdownToSafeHTML
+            <div
+              className="profile-bio text-[14px] leading-6 [&_a]:underline [&_h1]:mb-2 [&_h1]:text-xl [&_h1]:font-semibold [&_h2]:mb-2 [&_h2]:text-lg [&_h2]:font-semibold [&_li]:ml-5 [&_li]:list-disc [&_ol_li]:list-decimal [&_p]:my-2"
+              dangerouslySetInnerHTML={{ __html: html }}
+            />
+          ) : (
+            <p className="text-[14px]" style={{ color: mutedTextColor }}>
+              {t("policy_not_set")}
+            </p>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function UserPage(props: PageProps) {
-  const { users, profile, profileTheme, eventTypes, entity } = props;
+  const { users, profile, profileTheme, eventTypes, entity, bookingPolicyHtml } = props;
   const theme = profileTheme ?? resolveProfileTheme();
   const { t, i18n } = useLocale();
   const [activeOptionsEventType, setActiveOptionsEventType] = useState<ProfileEventType | null>(null);
+  const [isPolicyDialogOpen, setIsPolicyDialogOpen] = useState(false);
 
   const hasServiceOptions = (type: ProfileEventType) =>
     (type.metadata?.serviceOptions ?? []).some((option) => option.name.trim().length > 0);
@@ -163,16 +251,16 @@ export function UserPage(props: PageProps) {
                 dangerouslySetInnerHTML={{ __html: props.safeBio }}
               />
             )}
-            {!isEventListEmpty && (
-              <div className="mx-auto mt-6 grid max-w-sm gap-2.5">
-                <a
-                  href="#events"
-                  className="flex h-11 w-full items-center justify-center rounded-xl text-[15px] font-bold transition hover:opacity-90"
-                  style={{ backgroundColor: theme.accent, color: theme.card }}>
-                  {t("book_an_appointment")}
-                </a>
-              </div>
-            )}
+            <div className="mx-auto mt-6 grid max-w-sm gap-2.5">
+              <button
+                type="button"
+                onClick={() => setIsPolicyDialogOpen(true)}
+                data-testid="view-policy-button"
+                className="flex h-11 w-full items-center justify-center rounded-xl text-[15px] font-bold transition hover:opacity-90"
+                style={{ backgroundColor: theme.accent, color: theme.card }}>
+                {t("view_the_policy")}
+              </button>
+            </div>
           </section>
 
           {isEventListEmpty ? (
@@ -342,6 +430,13 @@ export function UserPage(props: PageProps) {
           username={user.profile.username}
           query={query}
           onClose={() => setActiveOptionsEventType(null)}
+        />
+      )}
+      {isPolicyDialogOpen && (
+        <PolicyDialog
+          html={bookingPolicyHtml}
+          theme={theme}
+          onClose={() => setIsPolicyDialogOpen(false)}
         />
       )}
     </div>

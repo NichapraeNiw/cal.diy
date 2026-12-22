@@ -62,7 +62,12 @@ export const getServerSideProps = async (ctx: GetServerSidePropsContext) => {
     onboardingV3Enabled,
   };
 
-  if ((process.env.NEXT_PUBLIC_DISABLE_SIGNUP === "true" && !token) || signupDisabled) {
+  const hasExistingUser = !token ? await prisma.user.findFirst({ select: { id: true } }) : null;
+  if (
+    (process.env.NEXT_PUBLIC_DISABLE_SIGNUP === "true" && !token) ||
+    signupDisabled ||
+    hasExistingUser
+  ) {
     return {
       redirect: {
         permanent: false,

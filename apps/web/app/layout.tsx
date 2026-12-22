@@ -1,4 +1,5 @@
 import { getLocale } from "@calcom/features/auth/lib/getLocale";
+import { getCustomBrandLogo } from "@calcom/features/profile/lib/getCustomBrandLogo";
 import { loadTranslations } from "@calcom/i18n/server";
 import { IconSprites } from "@calcom/ui/components/icon";
 import { buildLegacyRequest } from "@lib/buildLegacyCtx";
@@ -115,7 +116,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 
   const country = h.get("cf-ipcountry") || h.get("x-vercel-ip-country") || "Unknown";
 
-  const { locale, direction, isEmbed, embedColorScheme } = await getInitialProps();
+  const [{ locale, direction, isEmbed, embedColorScheme }, customBrandLogo] = await Promise.all([
+    getInitialProps(),
+    getCustomBrandLogo(),
+  ]);
 
   const ns = "common";
   const translations = await loadTranslations(locale, ns);
@@ -128,6 +132,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       dir={direction}
       style={embedColorScheme ? { colorScheme: embedColorScheme as string } : undefined}
       suppressHydrationWarning
+      data-custom-brand-logo={customBrandLogo ? "true" : undefined}
       data-nextjs-router="app">
       <head nonce={nonce}>
         <style>{`

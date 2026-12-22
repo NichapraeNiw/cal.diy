@@ -46,6 +46,7 @@ type UserPageProps = {
   themeBasis: string | null;
   markdownStrippedBio: string;
   safeBio: string;
+  bookingPolicyHtml: string;
   profileTheme: ReturnType<typeof resolveProfileTheme>;
   entity: {
     logoUrl?: string | null;
@@ -188,6 +189,9 @@ export const getServerSideProps: GetServerSideProps<UserPageProps> = async (cont
   const profileTheme = resolveProfileTheme(
     parsedUserMetadata.success ? parsedUserMetadata.data?.profileTheme : undefined
   );
+  const bookingPolicyHtml = markdownToSafeHTML(
+    parsedUserMetadata.success ? parsedUserMetadata.data?.bookingPolicy ?? null : null
+  );
 
   const markdownStrippedBio = stripMarkdown(user?.bio || "");
   const org = usersInOrgContext[0].profile.organization;
@@ -210,6 +214,7 @@ export const getServerSideProps: GetServerSideProps<UserPageProps> = async (cont
       },
       eventTypes,
       safeBio,
+      bookingPolicyHtml,
       profile,
       profileTheme,
       // Dynamic group has no theme preference right now. It uses system theme.
