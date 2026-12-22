@@ -292,6 +292,10 @@ const nextConfig = (phase: string): NextConfig => {
           destination: "/embed/embed.js",
         },
         {
+          source: "/favicon.ico",
+          destination: "/api/logo?type=favicon-32",
+        },
+        {
           source: "/login",
           destination: "/auth/login",
         },
