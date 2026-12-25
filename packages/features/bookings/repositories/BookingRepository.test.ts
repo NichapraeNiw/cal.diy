@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@calcom/prisma";
+import { BookingStatus } from "@calcom/prisma/enums";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { BookingRepository } from "./BookingRepository";
 
@@ -6,6 +7,9 @@ describe("BookingRepository", () => {
   let repository: BookingRepository;
   let mockPrismaClient: {
     $queryRaw: ReturnType<typeof vi.fn>;
+    booking: {
+      count: ReturnType<typeof vi.fn>;
+    };
   };
 
   beforeEach(() => {
@@ -13,9 +17,33 @@ describe("BookingRepository", () => {
 
     mockPrismaClient = {
       $queryRaw: vi.fn(),
+      booking: {
+        count: vi.fn(),
+      },
     };
 
     repository = new BookingRepository(mockPrismaClient as unknown as PrismaClient);
+  });
+
+  describe("countBookingsByEventTypeAndDateRange", () => {
+    it("counts both accepted and pending bookings", async () => {
+      mockPrismaClient.booking.count.mockResolvedValue(1);
+
+      const result = await repository.countBookingsByEventTypeAndDateRange({
+        eventTypeId: 52,
+        startDate: new Date("2026-01-01"),
+        endDate: new Date("2026-01-02"),
+      });
+
+      expect(result).toBe(1);
+      expect(mockPrismaClient.booking.count).toHaveBeenCalledWith({
+        where: expect.objectContaining({
+          status: {
+            in: [BookingStatus.ACCEPTED, BookingStatus.PENDING],
+          },
+        }),
+      });
+    });
   });
 
   describe("getTotalBookingDuration", () => {

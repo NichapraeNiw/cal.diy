@@ -75,7 +75,6 @@ export type ManagedEventCancellationResult = {
   status: BookingStatus;
 };
 
-
 type TeamBookingsParamsBase = {
   user: { id: number; email: string };
   teamId: number;
@@ -1078,7 +1077,9 @@ export class BookingRepository implements IBookingRepository {
     const { user, teamId, startDate, endDate, excludedUid, shouldReturnCount, includeManagedEvents } = params;
 
     const baseWhere: Prisma.BookingWhereInput = {
-      status: BookingStatus.ACCEPTED,
+      status: {
+        in: [BookingStatus.ACCEPTED, BookingStatus.PENDING],
+      },
       startTime: {
         gte: startDate,
       },
@@ -1227,7 +1228,9 @@ export class BookingRepository implements IBookingRepository {
       params;
 
     const baseWhere: Prisma.BookingWhereInput = {
-      status: BookingStatus.ACCEPTED,
+      status: {
+        in: [BookingStatus.ACCEPTED, BookingStatus.PENDING],
+      },
       startTime: {
         gte: startDate,
       },
@@ -1373,7 +1376,9 @@ export class BookingRepository implements IBookingRepository {
   }) {
     return await this.prismaClient.booking.count({
       where: {
-        status: BookingStatus.ACCEPTED,
+        status: {
+          in: [BookingStatus.ACCEPTED, BookingStatus.PENDING],
+        },
         eventTypeId,
         startTime: {
           gte: startDate,
@@ -1435,7 +1440,7 @@ export class BookingRepository implements IBookingRepository {
       [totalBookingTime] = await this.prismaClient.$queryRaw<[{ totalMinutes: number | null }]>`
       SELECT SUM(EXTRACT(EPOCH FROM ("endTime" - "startTime")) / 60) as "totalMinutes"
       FROM "Booking"
-      WHERE "status" = 'accepted'
+      WHERE "status" IN ('accepted', 'pending')
         AND "eventTypeId" = ${eventId}
         AND "startTime" >= ${startDate}
         AND "endTime" <= ${endDate}
@@ -1445,7 +1450,7 @@ export class BookingRepository implements IBookingRepository {
       [totalBookingTime] = await this.prismaClient.$queryRaw<[{ totalMinutes: number | null }]>`
       SELECT SUM(EXTRACT(EPOCH FROM ("endTime" - "startTime")) / 60) as "totalMinutes"
       FROM "Booking"
-      WHERE "status" = 'accepted'
+      WHERE "status" IN ('accepted', 'pending')
         AND "eventTypeId" = ${eventId}
         AND "startTime" >= ${startDate}
         AND "endTime" <= ${endDate};

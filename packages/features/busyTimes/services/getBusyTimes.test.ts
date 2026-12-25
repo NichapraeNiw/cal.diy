@@ -1,6 +1,7 @@
 import { prisma } from "@calcom/prisma/__mocks__/prisma";
 import dayjs from "@calcom/dayjs";
 import { getBusyTimesService } from "@calcom/features/di/containers/BusyTimes";
+import { BookingStatus } from "@calcom/prisma/enums";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@calcom/prisma", () => ({
@@ -226,6 +227,15 @@ describe("getBusyTimesForLimitChecks", () => {
       })
     );
     expect(prisma.booking.findMany).toHaveBeenCalledTimes(1);
+    expect(prisma.booking.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          status: {
+            in: [BookingStatus.ACCEPTED, BookingStatus.PENDING],
+          },
+        }),
+      })
+    );
   });
 
   it("should fetch bookings for multiple users with duration limits", async () => {

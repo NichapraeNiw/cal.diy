@@ -345,7 +345,7 @@ export class BusyTimesService {
     logger.silly(
       `Fetch limit checks bookings in range ${limitDateFrom} to ${limitDateTo} for input ${JSON.stringify({
         eventTypeId,
-        status: BookingStatus.ACCEPTED,
+        status: [BookingStatus.ACCEPTED, BookingStatus.PENDING],
       })}`
     );
 
@@ -468,7 +468,9 @@ export class BusyTimesService {
         in: userIds,
       },
       eventTypeId,
-      status: BookingStatus.ACCEPTED,
+      status: {
+        in: [BookingStatus.ACCEPTED, BookingStatus.PENDING],
+      },
       // FIXME: bookings that overlap on one side will never be counted
       startTime: {
         gte: startTimeDate,
