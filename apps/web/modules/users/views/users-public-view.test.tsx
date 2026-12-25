@@ -167,8 +167,8 @@ describe("UserPage Component", () => {
 
     const sections = screen.getAllByTestId("service-category-section");
     expect(sections).toHaveLength(2);
-    expect(sections[0].textContent).toContain("Classic");
-    expect(sections[1].textContent).toContain("Signature");
+    expect(sections[0].textContent).toContain("Signature");
+    expect(sections[1].textContent).toContain("Classic");
     expect(screen.getAllByText(/2 hr/).length).toBeGreaterThan(0);
   });
 

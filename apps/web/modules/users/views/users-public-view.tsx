@@ -176,6 +176,21 @@ export function UserPage(props: PageProps) {
   const isOrg = !!user?.profile?.organization;
   const serviceGroups = (() => {
     const knownCategories = new Map(serviceCategories.map((category) => [category.id, category]));
+    const eventsByCategory = new Map<string, ProfileEventType[]>();
+    const uncategorized: ProfileEventType[] = [];
+
+    // Event types are already sorted by the admin order; keep that order inside each category.
+    for (const type of eventTypes) {
+      const categoryId = type.metadata?.serviceCategoryId;
+      if (categoryId && knownCategories.has(categoryId)) {
+        const list = eventsByCategory.get(categoryId) ?? [];
+        list.push(type);
+        eventsByCategory.set(categoryId, list);
+      } else {
+        uncategorized.push(type);
+      }
+    }
+
     const groups: {
       id: string;
       name: string;
@@ -183,43 +198,22 @@ export function UserPage(props: PageProps) {
       icon?: string;
       eventTypes: ProfileEventType[];
     }[] = [];
-    const groupMap = new Map<string, (typeof groups)[number]>();
-    let hasCategorizedGroup = false;
 
-    // Iterate in the event-types order so category sections and their services follow the admin order.
-    for (const type of eventTypes) {
-      const categoryId = type.metadata?.serviceCategoryId;
-      const matchedCategory = categoryId ? knownCategories.get(categoryId) : undefined;
-      const key = matchedCategory ? matchedCategory.id : "__uncategorized__";
-      let group = groupMap.get(key);
-      if (!group) {
-        if (matchedCategory) {
-          group = { ...matchedCategory, eventTypes: [] };
-          hasCategorizedGroup = true;
-        } else {
-          group = {
-            id: "__uncategorized__",
-            name: "",
-            description: "",
-            icon: "📅",
-            eventTypes: [],
-          };
-        }
-        groupMap.set(key, group);
-        groups.push(group);
-      }
-      group.eventTypes.push(type);
+    // Category sections follow the saved category order, not the event order.
+    for (const category of serviceCategories) {
+      const categoryEvents = eventsByCategory.get(category.id) ?? [];
+      if (categoryEvents.length === 0) continue;
+      groups.push({ ...category, eventTypes: categoryEvents });
     }
 
-    const uncategorizedGroup = groupMap.get("__uncategorized__");
-    if (uncategorizedGroup) {
-      if (hasCategorizedGroup) {
-        uncategorizedGroup.name = t("other_services");
-        uncategorizedGroup.description = t("other_services_description");
-      } else {
-        uncategorizedGroup.name = t("profile_services");
-        uncategorizedGroup.description = t("profile_services_description");
-      }
+    if (uncategorized.length > 0) {
+      groups.push({
+        id: "__uncategorized__",
+        name: groups.length > 0 ? t("other_services") : t("profile_services"),
+        description: groups.length > 0 ? t("other_services_description") : t("profile_services_description"),
+        icon: "📅",
+        eventTypes: uncategorized,
+      });
     }
     return groups;
   })();

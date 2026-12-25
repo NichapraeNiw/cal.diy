@@ -57,6 +57,18 @@ export function ServiceCategoriesSettings({ metadata }: { metadata: unknown }) {
     setCategories((current) => current.filter((category) => category.id !== id));
   };
 
+  const moveCategory = (index: number, direction: -1 | 1) => {
+    const targetIndex = index + direction;
+    if (targetIndex < 0 || targetIndex >= categories.length) return;
+    setCategories((current) => {
+      const next = [...current];
+      const target = next[targetIndex];
+      next[targetIndex] = next[index];
+      next[index] = target;
+      return next;
+    });
+  };
+
   return (
     <>
       <div className="border-subtle mt-6 flex items-center rounded-t-lg border p-6 text-sm">
@@ -113,13 +125,33 @@ export function ServiceCategoriesSettings({ metadata }: { metadata: unknown }) {
                     onChange={(event) => updateCategory(category.id, { name: event.target.value })}
                   />
                 </div>
-                <Button
-                  type="button"
-                  color="minimal"
-                  disabled={mutation.isPending}
-                  onClick={() => removeCategory(category.id)}>
-                  {t("remove")}
-                </Button>
+                <div className="flex items-center gap-1 sm:mb-0.5">
+                  <Button
+                    type="button"
+                    color="minimal"
+                    variant="icon"
+                    StartIcon="arrow-up"
+                    aria-label={`Move ${category.name || "category"} up`}
+                    disabled={index === 0 || mutation.isPending}
+                    onClick={() => moveCategory(index, -1)}
+                  />
+                  <Button
+                    type="button"
+                    color="minimal"
+                    variant="icon"
+                    StartIcon="arrow-down"
+                    aria-label={`Move ${category.name || "category"} down`}
+                    disabled={index === categories.length - 1 || mutation.isPending}
+                    onClick={() => moveCategory(index, 1)}
+                  />
+                  <Button
+                    type="button"
+                    color="minimal"
+                    disabled={mutation.isPending}
+                    onClick={() => removeCategory(category.id)}>
+                    {t("remove")}
+                  </Button>
+                </div>
               </div>
               <div className="mt-3">
                 <Label
