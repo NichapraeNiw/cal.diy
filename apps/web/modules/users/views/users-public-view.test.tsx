@@ -20,6 +20,7 @@ function mockedUserPageComponentProps(
     themeBasis: "dark",
     safeBio: "My Bio",
     bookingPolicyHtml: "<p>Policy content</p>",
+    serviceCategories: [],
     profileTheme: resolveProfileTheme(),
     profile: {
       name: "John Doe",
@@ -126,6 +127,49 @@ describe("UserPage Component", () => {
     const dialog = screen.getByRole("dialog");
     expect(dialog.getAttribute("aria-labelledby")).toBe("policy-dialog-title");
     expect(screen.getByText("Please arrive 10 minutes early.")).toBeTruthy();
+  });
+
+  it("groups services by configured categories and formats durations in hours and minutes", () => {
+    vi.mocked(useRouterQuery).mockReturnValue({});
+
+    render(
+      <UserPage
+        {...mockedUserPageComponentProps({
+          serviceCategories: [
+            { id: "classic", name: "Classic", description: "Our classic sets", icon: "✨" },
+            { id: "signature", name: "Signature", description: "Signature sets", icon: "⭐" },
+          ],
+          eventTypes: [
+            {
+              ...eventTypeWithOptions,
+              id: 15,
+              title: "Classic Lashes",
+              slug: "classic-lashes",
+              metadata: {
+                ...eventTypeWithOptions.metadata,
+                serviceCategoryId: "classic",
+              },
+            },
+            {
+              ...eventTypeWithOptions,
+              id: 16,
+              title: "Signature Lashes",
+              slug: "signature-lashes",
+              metadata: {
+                ...eventTypeWithOptions.metadata,
+                serviceCategoryId: "signature",
+              },
+            },
+          ],
+        })}
+      />
+    );
+
+    const sections = screen.getAllByTestId("service-category-section");
+    expect(sections).toHaveLength(2);
+    expect(screen.getByText("Classic")).toBeTruthy();
+    expect(screen.getByText("Signature")).toBeTruthy();
+    expect(screen.getAllByText(/2 hr/).length).toBeGreaterThan(0);
   });
 
   it("shows service options on click and continues to booking with the selected option", () => {

@@ -1,5 +1,6 @@
 import { useIsPlatform } from "@calcom/atoms/hooks/useIsPlatform";
 import type { LocationCustomClassNames } from "@calcom/features/eventtypes/components/locations/types";
+import { formatServiceDuration } from "@calcom/features/eventtypes/lib/serviceOptions";
 import type {
   EventTypeSetupProps,
   FormValues,
@@ -34,7 +35,9 @@ import { useState } from "react";
 import type { Control, FormState, UseFormGetValues, UseFormSetValue } from "react-hook-form";
 import { Controller, useFormContext } from "react-hook-form";
 import type { MultiValue } from "react-select";
+import { DurationHoursMinutesInput } from "./DurationHoursMinutesInput";
 import { EventPriceSection } from "./EventPriceSection";
+import { EventServiceCategorySection } from "./EventServiceCategorySection";
 import { EventServiceOptionsSection } from "./EventServiceOptionsSection";
 
 export type EventSetupTabCustomClassNames = {
@@ -93,7 +96,7 @@ export const EventSetupTab = (
     5, 10, 15, 20, 25, 30, 40, 45, 50, 60, 75, 80, 90, 120, 150, 180, 240, 300, 360, 420, 480,
   ].map((mins) => ({
     value: mins,
-    label: t("multiple_duration_mins", { count: mins }),
+    label: formatServiceDuration(mins),
   }));
 
   const [selectedMultipleDuration, setSelectedMultipleDuration] = useState<
@@ -351,20 +354,10 @@ export const EventSetupTab = (
               </div>
             </div>
           ) : (
-            <TextField
-              required
-              type="number"
-              containerClassName={classNames(
-                customClassNames?.durationSection?.singleDurationInput?.container
-              )}
-              labelClassName={classNames(customClassNames?.durationSection?.singleDurationInput?.label)}
-              className={classNames(customClassNames?.durationSection?.singleDurationInput?.input)}
-              data-testid="duration"
-              {...(isManagedEventType || isChildrenManagedEventType ? lengthLockedProps : {})}
-              label={t("duration")}
-              defaultValue={formMethods.getValues("length") ?? 15}
-              {...formMethods.register("length", {
-                valueAsNumber: true,
+            <Controller
+              name="length"
+              control={formMethods.control}
+              rules={{
                 min: {
                   value: MIN_EVENT_DURATION_MINUTES,
                   message: t("duration_min_error", { min: MIN_EVENT_DURATION_MINUTES }),
@@ -373,10 +366,23 @@ export const EventSetupTab = (
                   value: MAX_EVENT_DURATION_MINUTES,
                   message: t("duration_max_error", { max: MAX_EVENT_DURATION_MINUTES }),
                 },
-              })}
-              addOnSuffix={t("minutes")}
-              min={MIN_EVENT_DURATION_MINUTES}
-              max={MAX_EVENT_DURATION_MINUTES}
+                validate: (value) =>
+                  (typeof value === "number" && value >= MIN_EVENT_DURATION_MINUTES) ||
+                  t("duration_min_error", { min: MIN_EVENT_DURATION_MINUTES }),
+              }}
+              render={({ field: { value, onChange }, fieldState: { error } }) => (
+                <DurationHoursMinutesInput
+                  value={typeof value === "number" ? value : formMethods.getValues("length") ?? 15}
+                  onChange={onChange}
+                  disabled={lengthLockedProps.disabled}
+                  label={t("duration")}
+                  error={error?.message}
+                  dataTestIdPrefix="duration"
+                  className={classNames(
+                    customClassNames?.durationSection?.singleDurationInput?.container
+                  )}
+                />
+              )}
             />
           )}
           {!lengthLockedProps.disabled && (
@@ -409,6 +415,7 @@ export const EventSetupTab = (
         </div>
         <EventPriceSection />
         <EventServiceOptionsSection />
+        <EventServiceCategorySection />
         <Tooltip
           content={t("locations_disabled_per_host_enabled")}
           side="top"

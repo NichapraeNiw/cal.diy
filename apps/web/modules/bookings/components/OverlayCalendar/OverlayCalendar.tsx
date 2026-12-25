@@ -45,6 +45,11 @@ export const OverlayCalendar = ({
     }
   }, [isOverlayCalendarEnabled, handleCloseContinueModal]);
 
+  // Overlay calendar requires a logged-in account; keep it hidden from public bookers.
+  if (!hasSession) {
+    return null;
+  }
+
   // on platform we don't handle connecting to third party calendar via booker yet
   if (isPlatform && connectedCalendars?.length === 0) {
     return null;

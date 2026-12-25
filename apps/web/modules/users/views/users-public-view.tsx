@@ -6,6 +6,7 @@ import {
   useEmbedStyles,
   useIsEmbed,
 } from "@calcom/embed-core/embed-iframe";
+import { formatServiceDuration } from "@calcom/features/eventtypes/lib/serviceOptions";
 import type { ResolvedProfileTheme } from "@calcom/features/profile/lib/profileTheme";
 import {
   getProfileHeadingFontFamily,
@@ -120,7 +121,7 @@ function PolicyDialog({
 }
 
 export function UserPage(props: PageProps) {
-  const { users, profile, profileTheme, eventTypes, entity, bookingPolicyHtml } = props;
+  const { users, profile, profileTheme, eventTypes, entity, bookingPolicyHtml, serviceCategories } = props;
   const theme = profileTheme ?? resolveProfileTheme();
   const { t, i18n } = useLocale();
   const [activeOptionsEventType, setActiveOptionsEventType] = useState<ProfileEventType | null>(null);
@@ -173,6 +174,52 @@ export function UserPage(props: PageProps) {
 
   const isEventListEmpty = eventTypes.length === 0;
   const isOrg = !!user?.profile?.organization;
+  const serviceGroups = (() => {
+    const knownCategories = new Map(serviceCategories.map((category) => [category.id, category]));
+    const grouped = new Map<string, ProfileEventType[]>();
+    for (const type of eventTypes) {
+      const categoryId = type.metadata?.serviceCategoryId;
+      const key = categoryId && knownCategories.has(categoryId) ? categoryId : "__uncategorized__";
+      const list = grouped.get(key) ?? [];
+      list.push(type);
+      grouped.set(key, list);
+    }
+
+    const groups: {
+      id: string;
+      name: string;
+      description?: string;
+      icon?: string;
+      eventTypes: ProfileEventType[];
+    }[] = [];
+    for (const category of serviceCategories) {
+      const categoryEvents = grouped.get(category.id) ?? [];
+      if (categoryEvents.length === 0) continue;
+      groups.push({ ...category, eventTypes: categoryEvents });
+    }
+
+    const uncategorized = grouped.get("__uncategorized__") ?? [];
+    if (uncategorized.length > 0) {
+      if (groups.length === 0) {
+        groups.push({
+          id: "__default__",
+          name: t("profile_services"),
+          description: t("profile_services_description"),
+          icon: "📅",
+          eventTypes: uncategorized,
+        });
+      } else {
+        groups.push({
+          id: "__uncategorized__",
+          name: t("other_services"),
+          description: t("other_services_description"),
+          icon: "📅",
+          eventTypes: uncategorized,
+        });
+      }
+    }
+    return groups;
+  })();
 
   return (
     <div
@@ -268,155 +315,167 @@ export function UserPage(props: PageProps) {
               <EmptyPage name={profile.name || "User"} />
             </div>
           ) : (
-            <div id="events" className="mt-4 scroll-mt-20" data-testid="event-types">
-              {layout === "grid" ? (
+            <div id="events" className="mt-4 scroll-mt-20 space-y-4" data-testid="event-types">
+              {serviceGroups.map((group) => (
                 <section
+                  key={group.id}
+                  data-testid="service-category-section"
                   className="rounded-2xl border p-4 shadow-sm sm:p-6"
                   style={{ backgroundColor: theme.card, borderColor }}>
                   <div className="mb-4 flex items-center gap-3">
                     <div
                       className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-[20px]"
                       style={{ backgroundColor: accentSoft }}>
-                      📅
+                      {group.icon || "📅"}
                     </div>
                     <div>
                       <h2 className="text-[19px] font-bold leading-[26px]" style={{ color: theme.text }}>
-                        {t("profile_services")}
+                        {group.name}
                       </h2>
-                      <p className="text-[13px] leading-5" style={{ color: mutedTextColor }}>
-                        {t("profile_services_description")}
-                      </p>
+                      {group.description ? (
+                        <p className="text-[13px] leading-5" style={{ color: mutedTextColor }}>
+                          {group.description}
+                        </p>
+                      ) : null}
                     </div>
                   </div>
-                  <div className="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
-                    {eventTypes.map((type) => {
-                      const price =
-                        (type.price ?? 0) > 0
-                          ? formatPrice(type.price, type.currency ?? undefined, locale)
-                          : null;
-                      const meta = [price ? t("from_price", { price }) : null, `${type.length} min`]
-                        .filter(Boolean)
-                        .join(" · ");
-                      return (
-                        <Link
-                          key={type.id}
-                          prefetch={false}
-                          href={{
-                            pathname: `/${user.profile.username}/${type.slug}`,
-                            query,
-                          }}
-                          passHref
-                          onClick={(event) => handleEventTypeClick(event, type)}
-                          aria-haspopup={hasServiceOptions(type) ? "dialog" : undefined}
-                          className="group flex flex-col justify-start text-left"
-                          data-testid="event-type-link">
-                          {type.eventTypeImageUrl ? (
+                  {layout === "grid" ? (
+                    <div className="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
+                      {group.eventTypes.map((type) => {
+                        const price =
+                          (type.price ?? 0) > 0
+                            ? formatPrice(type.price, type.currency ?? undefined, locale)
+                            : null;
+                        const meta = [
+                          price ? t("from_price", { price }) : null,
+                          formatServiceDuration(type.length),
+                        ]
+                          .filter(Boolean)
+                          .join(" · ");
+                        return (
+                          <Link
+                            key={type.id}
+                            prefetch={false}
+                            href={{
+                              pathname: `/${user.profile.username}/${type.slug}`,
+                              query,
+                            }}
+                            passHref
+                            onClick={(event) => handleEventTypeClick(event, type)}
+                            aria-haspopup={hasServiceOptions(type) ? "dialog" : undefined}
+                            className="group flex flex-col justify-start text-left"
+                            data-testid="event-type-link">
+                            {type.eventTypeImageUrl ? (
+                              <div
+                                className="aspect-[4/5] w-full overflow-hidden rounded-xl"
+                                style={{ backgroundColor: accentSoft }}>
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                {/* biome-ignore lint/performance/noImgElement: Event image is served from a local API route */}
+                                <img
+                                  src={type.eventTypeImageUrl}
+                                  alt={type.title}
+                                  loading="lazy"
+                                  className="h-full w-full object-cover transition group-hover:opacity-90"
+                                />
+                              </div>
+                            ) : (
+                              <div
+                                className="flex aspect-[4/5] w-full items-center justify-center rounded-xl"
+                                style={{ backgroundColor: accentSoft, color: theme.accent }}>
+                                <Icon name="calendar" className="h-10 w-10 opacity-40" />
+                              </div>
+                            )}
                             <div
-                              className="aspect-[4/5] w-full overflow-hidden rounded-xl"
-                              style={{ backgroundColor: accentSoft }}>
-                              {/* eslint-disable-next-line @next/next/no-img-element */}
-                              {/* biome-ignore lint/performance/noImgElement: Event image is served from a local API route */}
+                              className="mt-2.5 text-[17px] font-bold leading-6"
+                              style={{ color: theme.text }}>
+                              {type.title}
+                            </div>
+                            <div className="mt-0.5 text-[13px] leading-5" style={{ color: mutedTextColor }}>
+                              {meta}
+                            </div>
+                            {type.descriptionAsSafeHTML && (
+                              // biome-ignore lint/security/noDangerouslySetInnerHtml: Content is sanitized via markdownToSafeHTML
+                              <div
+                                className="mt-1 line-clamp-2 text-[13px] leading-5 [&>*:not(:first-child)]:hidden [&_p]:m-0"
+                                style={{ color: mutedTextColor }}
+                                dangerouslySetInnerHTML={{ __html: type.descriptionAsSafeHTML }}
+                              />
+                            )}
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="flex flex-col gap-3">
+                      {group.eventTypes.map((type) => {
+                        const price =
+                          (type.price ?? 0) > 0
+                            ? formatPrice(type.price, type.currency ?? undefined, locale)
+                            : null;
+                        const meta = [
+                          price ? t("from_price", { price }) : null,
+                          formatServiceDuration(type.length),
+                        ]
+                          .filter(Boolean)
+                          .join(" · ");
+                        return (
+                          <Link
+                            key={type.id}
+                            prefetch={false}
+                            href={{
+                              pathname: `/${user.profile.username}/${type.slug}`,
+                              query,
+                            }}
+                            passHref
+                            onClick={(event) => handleEventTypeClick(event, type)}
+                            aria-haspopup={hasServiceOptions(type) ? "dialog" : undefined}
+                            style={{
+                              display: "flex",
+                              backgroundColor: theme.card,
+                              borderColor,
+                              ...eventTypeListItemEmbedStyles,
+                            }}
+                            className="group items-start gap-4 rounded-2xl border p-4 shadow-sm transition hover:opacity-95"
+                            data-testid="event-type-link">
+                            {type.eventTypeImageUrl ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              // biome-ignore lint/performance/noImgElement: Event image is served from a local API route
                               <img
                                 src={type.eventTypeImageUrl}
                                 alt={type.title}
                                 loading="lazy"
-                                className="h-full w-full object-cover transition group-hover:opacity-90"
+                                className="h-24 w-24 shrink-0 rounded-xl object-cover sm:h-28 sm:w-28"
                               />
+                            ) : (
+                              <div
+                                className="flex h-24 w-24 shrink-0 items-center justify-center rounded-xl sm:h-28 sm:w-28"
+                                style={{ backgroundColor: accentSoft, color: theme.accent }}>
+                                <Icon name="calendar" className="h-8 w-8 opacity-40" />
+                              </div>
+                            )}
+                            <div className="min-w-0 flex-1 py-0.5">
+                              <h2 className="text-[17px] font-bold leading-6" style={{ color: theme.text }}>
+                                {type.title}
+                              </h2>
+                              <div className="mt-0.5 text-[13px] leading-5" style={{ color: mutedTextColor }}>
+                                {meta}
+                              </div>
+                              {type.descriptionAsSafeHTML && (
+                                // biome-ignore lint/security/noDangerouslySetInnerHtml: Content is sanitized via markdownToSafeHTML
+                                <div
+                                  className="mt-1 line-clamp-2 text-[13px] leading-5 [&>*:not(:first-child)]:hidden [&_p]:m-0"
+                                  style={{ color: mutedTextColor }}
+                                  dangerouslySetInnerHTML={{ __html: type.descriptionAsSafeHTML }}
+                                />
+                              )}
                             </div>
-                          ) : (
-                            <div
-                              className="flex aspect-[4/5] w-full items-center justify-center rounded-xl"
-                              style={{ backgroundColor: accentSoft, color: theme.accent }}>
-                              <Icon name="calendar" className="h-10 w-10 opacity-40" />
-                            </div>
-                          )}
-                          <div
-                            className="mt-2.5 text-[17px] font-bold leading-6"
-                            style={{ color: theme.text }}>
-                            {type.title}
-                          </div>
-                          <div className="mt-0.5 text-[13px] leading-5" style={{ color: mutedTextColor }}>
-                            {meta}
-                          </div>
-                          {type.descriptionAsSafeHTML && (
-                            // biome-ignore lint/security/noDangerouslySetInnerHtml: Content is sanitized via markdownToSafeHTML
-                            <div
-                              className="mt-1 line-clamp-2 text-[13px] leading-5 [&>*:not(:first-child)]:hidden [&_p]:m-0"
-                              style={{ color: mutedTextColor }}
-                              dangerouslySetInnerHTML={{ __html: type.descriptionAsSafeHTML }}
-                            />
-                          )}
-                        </Link>
-                      );
-                    })}
-                  </div>
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  )}
                 </section>
-              ) : (
-                <div className="flex flex-col gap-3">
-                  {eventTypes.map((type) => {
-                    const price =
-                      (type.price ?? 0) > 0
-                        ? formatPrice(type.price, type.currency ?? undefined, locale)
-                        : null;
-                    const meta = [price ? t("from_price", { price }) : null, `${type.length} min`]
-                      .filter(Boolean)
-                      .join(" · ");
-                    return (
-                      <Link
-                        key={type.id}
-                        prefetch={false}
-                        href={{
-                          pathname: `/${user.profile.username}/${type.slug}`,
-                          query,
-                        }}
-                        passHref
-                        onClick={(event) => handleEventTypeClick(event, type)}
-                        aria-haspopup={hasServiceOptions(type) ? "dialog" : undefined}
-                        style={{
-                          display: "flex",
-                          backgroundColor: theme.card,
-                          borderColor,
-                          ...eventTypeListItemEmbedStyles,
-                        }}
-                        className="group items-start gap-4 rounded-2xl border p-4 shadow-sm transition hover:opacity-95"
-                        data-testid="event-type-link">
-                        {type.eventTypeImageUrl ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          // biome-ignore lint/performance/noImgElement: Event image is served from a local API route
-                          <img
-                            src={type.eventTypeImageUrl}
-                            alt={type.title}
-                            loading="lazy"
-                            className="h-24 w-24 shrink-0 rounded-xl object-cover sm:h-28 sm:w-28"
-                          />
-                        ) : (
-                          <div
-                            className="flex h-24 w-24 shrink-0 items-center justify-center rounded-xl sm:h-28 sm:w-28"
-                            style={{ backgroundColor: accentSoft, color: theme.accent }}>
-                            <Icon name="calendar" className="h-8 w-8 opacity-40" />
-                          </div>
-                        )}
-                        <div className="min-w-0 flex-1 py-0.5">
-                          <h2 className="text-[17px] font-bold leading-6" style={{ color: theme.text }}>
-                            {type.title}
-                          </h2>
-                          <div className="mt-0.5 text-[13px] leading-5" style={{ color: mutedTextColor }}>
-                            {meta}
-                          </div>
-                          {type.descriptionAsSafeHTML && (
-                            // biome-ignore lint/security/noDangerouslySetInnerHtml: Content is sanitized via markdownToSafeHTML
-                            <div
-                              className="mt-1 line-clamp-2 text-[13px] leading-5 [&>*:not(:first-child)]:hidden [&_p]:m-0"
-                              style={{ color: mutedTextColor }}
-                              dangerouslySetInnerHTML={{ __html: type.descriptionAsSafeHTML }}
-                            />
-                          )}
-                        </div>
-                      </Link>
-                    );
-                  })}
-                </div>
-              )}
+              ))}
             </div>
           )}
         </main>

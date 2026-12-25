@@ -12,6 +12,7 @@ import { Button } from "@calcom/ui/components/button";
 import { TextField } from "@calcom/ui/components/form";
 import { useEffect, useState } from "react";
 import { useFormContext } from "react-hook-form";
+import { DurationHoursMinutesInput } from "./DurationHoursMinutesInput";
 
 const DEFAULT_CURRENCY = "usd";
 
@@ -93,7 +94,7 @@ function ServiceOptionRow({
   const { t } = useLocale();
   return (
     <div className="rounded-lg border border-subtle p-4" data-testid="service-option-row">
-      <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_150px_150px_auto] sm:items-end">
+      <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_150px_260px_auto] sm:items-start">
         <TextField
           label={t("option_name")}
           data-testid={`service-option-name-${index}`}
@@ -106,22 +107,11 @@ function ServiceOptionRow({
           currency={currency}
           onChange={(value) => onChange({ price: value })}
         />
-        <TextField
-          type="number"
-          min={1}
-          step={1}
+        <DurationHoursMinutesInput
           label={t("duration")}
-          data-testid={`service-option-duration-${index}`}
-          addOnSuffix={t("minutes")}
-          placeholder="0"
-          value={option.duration ?? ""}
-          onChange={(e) => {
-            const rawValue = e.target.value;
-            const parsed = Number(rawValue);
-            onChange({
-              duration: rawValue === "" || Number.isNaN(parsed) ? null : Math.max(1, Math.round(parsed)),
-            });
-          }}
+          value={option.duration}
+          dataTestIdPrefix={`service-option-duration-${index}`}
+          onChange={(minutes) => onChange({ duration: minutes > 0 ? minutes : null })}
         />
         <Button
           type="button"

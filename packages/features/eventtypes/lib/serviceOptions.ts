@@ -34,3 +34,12 @@ export function getServiceOptionDuration(
 ): number | null {
   return typeof option?.duration === "number" && option.duration > 0 ? option.duration : null;
 }
+
+export function formatServiceDuration(minutes: number | null | undefined): string {
+  if (!minutes || minutes <= 0) return "";
+  const hours = Math.floor(minutes / 60);
+  const mins = minutes % 60;
+  if (hours && mins) return `${hours} hr ${mins} min`;
+  if (hours) return `${hours} hr`;
+  return `${mins} min`;
+}

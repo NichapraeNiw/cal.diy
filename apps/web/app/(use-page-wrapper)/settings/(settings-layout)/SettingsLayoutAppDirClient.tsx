@@ -77,6 +77,11 @@ const getTabs = (
           trackingMetadata: { section: "my_account", page: "policy_customization" },
         },
         {
+          name: "service_categories",
+          href: "/settings/my-account/service-categories",
+          trackingMetadata: { section: "my_account", page: "service_categories" },
+        },
+        {
           name: "out_of_office",
           href: "/settings/my-account/out-of-office",
           trackingMetadata: { section: "my_account", page: "out_of_office" },

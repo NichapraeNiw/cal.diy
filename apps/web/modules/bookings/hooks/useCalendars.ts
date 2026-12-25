@@ -94,7 +94,7 @@ export const useCalendars = ({ hasSession, lastVisibleDate }: UseCalendarsProps)
       skipSync: true,
     },
     {
-      enabled: !!calendarSettingsOverlay || Boolean(searchParams?.get("overlayCalendar")),
+      enabled: hasSession && (!!calendarSettingsOverlay || Boolean(searchParams?.get("overlayCalendar"))),
     }
   );
 

@@ -4,6 +4,7 @@ import {
   bookerLayouts,
   emailTemplatesSchema,
   profileThemeSchema,
+  serviceCategoriesSchema,
   userMetadata,
 } from "@calcom/prisma/zod-utils";
 import { z } from "zod";
@@ -13,6 +14,7 @@ export type TUpdateUserMetadataAllowedKeys = {
   defaultBookerLayouts?: z.infer<typeof bookerLayouts>;
   profileTheme?: z.infer<typeof profileThemeSchema>;
   emailTemplates?: z.infer<typeof emailTemplatesSchema>;
+  serviceCategories?: z.infer<typeof serviceCategoriesSchema>;
   bookingPolicy?: string;
   brandLogo?: string | null;
 };
@@ -22,6 +24,7 @@ export const updateUserMetadataAllowedKeys: z.ZodType<TUpdateUserMetadataAllowed
   defaultBookerLayouts: bookerLayouts.optional(),
   profileTheme: profileThemeSchema.optional(),
   emailTemplates: emailTemplatesSchema.optional(),
+  serviceCategories: serviceCategoriesSchema.optional(),
   bookingPolicy: z.string().max(50_000).optional(),
   brandLogo: z.string().max(4_000_000).nullable().optional(),
 });

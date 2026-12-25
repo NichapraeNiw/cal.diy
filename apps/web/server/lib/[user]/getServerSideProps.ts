@@ -13,7 +13,7 @@ import { stripMarkdown } from "@calcom/lib/stripMarkdown";
 import { prisma } from "@calcom/prisma";
 import type { EventType, User } from "@calcom/prisma/client";
 import { RedirectType } from "@calcom/prisma/enums";
-import type { EventTypeMetaDataSchema } from "@calcom/prisma/zod-utils";
+import type { EventTypeMetaDataSchema, ServiceCategory } from "@calcom/prisma/zod-utils";
 import { userMetadata } from "@calcom/prisma/zod-utils";
 import type { UserProfile } from "@calcom/types/UserProfile";
 import { handleOrgRedirect } from "@lib/handleOrgRedirect";
@@ -47,6 +47,7 @@ type UserPageProps = {
   markdownStrippedBio: string;
   safeBio: string;
   bookingPolicyHtml: string;
+  serviceCategories: ServiceCategory[];
   profileTheme: ReturnType<typeof resolveProfileTheme>;
   entity: {
     logoUrl?: string | null;
@@ -192,6 +193,9 @@ export const getServerSideProps: GetServerSideProps<UserPageProps> = async (cont
   const bookingPolicyHtml = markdownToSafeHTML(
     parsedUserMetadata.success ? parsedUserMetadata.data?.bookingPolicy ?? null : null
   );
+  const serviceCategories = parsedUserMetadata.success
+    ? parsedUserMetadata.data?.serviceCategories ?? []
+    : [];
 
   const markdownStrippedBio = stripMarkdown(user?.bio || "");
   const org = usersInOrgContext[0].profile.organization;
@@ -215,6 +219,7 @@ export const getServerSideProps: GetServerSideProps<UserPageProps> = async (cont
       eventTypes,
       safeBio,
       bookingPolicyHtml,
+      serviceCategories,
       profile,
       profileTheme,
       // Dynamic group has no theme preference right now. It uses system theme.

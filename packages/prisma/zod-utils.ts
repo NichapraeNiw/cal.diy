@@ -152,6 +152,17 @@ export const serviceOptionSchema = z.object({
 
 export type ServiceOption = z.infer<typeof serviceOptionSchema>;
 
+export const serviceCategorySchema = z.object({
+  id: z.string().min(1),
+  name: z.string().max(120),
+  description: z.string().max(500).optional(),
+  icon: z.string().max(16).optional(),
+});
+
+export const serviceCategoriesSchema = z.array(serviceCategorySchema).max(50);
+
+export type ServiceCategory = z.infer<typeof serviceCategorySchema>;
+
 export const emailTemplateDetailsSchema = z.object({
   showEventTitle: z.boolean().optional(),
   showSubcategory: z.boolean().optional(),
@@ -195,6 +206,7 @@ export type EmailTemplates = z.infer<typeof emailTemplatesSchema>;
 const _eventTypeMetaDataSchemaWithoutApps = z.object({
   smartContractAddress: z.string().optional(),
   serviceOptions: z.array(serviceOptionSchema).optional(),
+  serviceCategoryId: z.string().optional(),
   minimumCancellationNotice: z.number().int().min(0).nullable().optional(),
   blockchainId: z.number().optional(),
   multipleDuration: z.number().array().optional(),
@@ -455,6 +467,7 @@ export const userMetadata = z
     defaultBookerLayouts: bookerLayouts.optional(),
     profileTheme: profileThemeSchema.optional(),
     emailTemplates: emailTemplatesSchema.optional(),
+    serviceCategories: serviceCategoriesSchema.optional(),
     bookingPolicy: z.string().max(50_000).optional(),
     brandLogo: z.string().max(4_000_000).nullable().optional(),
     emailChangeWaitingForVerification: z

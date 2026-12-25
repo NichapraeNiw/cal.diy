@@ -1,5 +1,6 @@
 "use client";
 
+import { formatServiceDuration } from "@calcom/features/eventtypes/lib/serviceOptions";
 import type { ResolvedProfileTheme } from "@calcom/features/profile/lib/profileTheme";
 import {
   getProfileHeadingFontFamily,
@@ -24,15 +25,6 @@ export type EventTypeWithServiceOptions = {
     serviceOptions?: ServiceOption[] | null;
   } | null;
 };
-
-function formatDuration(minutes: number) {
-  if (!minutes) return "";
-  const hours = Math.floor(minutes / 60);
-  const mins = minutes % 60;
-  if (hours && mins) return `${hours} hr ${mins} min`;
-  if (hours) return `${hours} hr`;
-  return `${mins} min`;
-}
 
 function buildBookingHref({
   username,
@@ -118,7 +110,7 @@ export function EventOptionsDialog({
     startingPrice
       ? t("from_price", { price: formatPrice(startingPrice, eventType.currency ?? undefined, locale) })
       : null,
-    formatDuration(eventType.length),
+    formatServiceDuration(eventType.length),
   ]
     .filter(Boolean)
     .join(" · ");
@@ -193,7 +185,7 @@ export function EventOptionsDialog({
                 const optionDuration = option.duration ?? eventType.length;
                 const optionMeta = [
                   optionPrice > 0 ? formatPrice(optionPrice, eventType.currency ?? undefined, locale) : null,
-                  formatDuration(optionDuration),
+                  formatServiceDuration(optionDuration),
                 ]
                   .filter(Boolean)
                   .join(" · ");
