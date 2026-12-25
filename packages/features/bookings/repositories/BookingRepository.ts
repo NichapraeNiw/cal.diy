@@ -757,23 +757,42 @@ export class BookingRepository implements IBookingRepository {
       select: bookingsSelect,
     });
 
-    const currentBookingsAllUsersQueryThree = eventTypeId
-      ? this.prismaClient.booking.findMany({
-          where: {
-            startTime: { lte: endDate },
-            endTime: { gte: startDate },
-            eventType: {
-              id: eventTypeId,
-              requiresConfirmation: true,
-              requiresConfirmationWillBlockSlot: true,
+    const userIds = Array.from(userIdAndEmailMap.keys());
+    const userEmails = Array.from(userIdAndEmailMap.values());
+    // Pending bookings should block the host's calendar across all event types when the booked event type is configured to block slots.
+    const currentBookingsAllUsersQueryThree =
+      userIds.length > 0
+        ? this.prismaClient.booking.findMany({
+            where: {
+              startTime: { lte: endDate },
+              endTime: { gte: startDate },
+              eventType: {
+                requiresConfirmation: true,
+                requiresConfirmationWillBlockSlot: true,
+              },
+              status: {
+                in: [BookingStatus.PENDING],
+              },
+              OR: [
+                {
+                  userId: {
+                    in: userIds,
+                  },
+                },
+                {
+                  attendees: {
+                    some: {
+                      email: {
+                        in: userEmails,
+                      },
+                    },
+                  },
+                },
+              ],
             },
-            status: {
-              in: [BookingStatus.PENDING],
-            },
-          },
-          select: bookingsSelect,
-        })
-      : [];
+            select: bookingsSelect,
+          })
+        : [];
 
     const [resultOne, resultTwo, resultThree] = await Promise.all([
       currentBookingsAllUsersQueryOne,

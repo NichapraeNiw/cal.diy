@@ -2926,6 +2926,38 @@ describe("getSchedule", () => {
           dateString: plus2DateString,
         }
       );
+
+      const otherEventTypeAvailability = await availableSlotsService.getAvailableSlots({
+        input: {
+          eventTypeId: 3,
+          eventTypeSlug: "",
+          startTime: `${plus1DateString}T18:30:00.000Z`,
+          endTime: `${plus2DateString}T18:29:59.999Z`,
+          timeZone: Timezones["+5:30"],
+          isTeamEvent: false,
+          orgSlug: null,
+        },
+      });
+
+      expect(otherEventTypeAvailability).toHaveTimeSlots(
+        [
+          // `04:00:00.000Z`, // <- Blocked by the Pending booking on event type 2, which is configured to block slots
+          `04:15:00.000Z`,
+          `05:00:00.000Z`, // <- Still available because the pending booking on event type 3 does not block slots
+          `05:45:00.000Z`,
+          `06:30:00.000Z`,
+          `07:15:00.000Z`,
+          `08:00:00.000Z`,
+          `08:45:00.000Z`,
+          `09:30:00.000Z`,
+          `10:15:00.000Z`,
+          `11:00:00.000Z`,
+          `11:45:00.000Z`,
+        ],
+        {
+          dateString: plus2DateString,
+        }
+      );
     });
 
     test("Edge Case: Same day OOO entries that could accidentally be considered in past shouldn't crash the getSchedule", async () => {
