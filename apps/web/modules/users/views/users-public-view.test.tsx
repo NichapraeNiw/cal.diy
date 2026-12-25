@@ -136,8 +136,8 @@ describe("UserPage Component", () => {
       <UserPage
         {...mockedUserPageComponentProps({
           serviceCategories: [
-            { id: "classic", name: "Classic", description: "Our classic sets", icon: "✨" },
             { id: "signature", name: "Signature", description: "Signature sets", icon: "⭐" },
+            { id: "classic", name: "Classic", description: "Our classic sets", icon: "✨" },
           ],
           eventTypes: [
             {
@@ -167,8 +167,8 @@ describe("UserPage Component", () => {
 
     const sections = screen.getAllByTestId("service-category-section");
     expect(sections).toHaveLength(2);
-    expect(screen.getByText("Classic")).toBeTruthy();
-    expect(screen.getByText("Signature")).toBeTruthy();
+    expect(sections[0].textContent).toContain("Classic");
+    expect(sections[1].textContent).toContain("Signature");
     expect(screen.getAllByText(/2 hr/).length).toBeGreaterThan(0);
   });
 

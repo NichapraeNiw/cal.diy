@@ -85,6 +85,7 @@ export function ServiceCategoriesSettings({ metadata }: { metadata: unknown }) {
             <Link href="/event-types" className="text-emphasis underline">
               {t("event_types_page_title")}
             </Link>
+            . {t("service_categories_order_help")}
           </p>
           {categories.map((category, index) => (
             <div key={category.id} className="border-subtle rounded-lg border p-4" data-testid="service-category-row">

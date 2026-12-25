@@ -164,6 +164,7 @@
   "service_categories": "Service categories",
   "service_categories_description": "Create categories to group services on your public profile and assign each event type to a category.",
   "service_categories_assignment_help": "Assign a category to each service from the setup tab of the event type:",
+  "service_categories_order_help": "Public profile order follows the event order you arrange on the Event types page.",
   "add_category": "Add category",
   "category_icon": "Icon",
   "category_name": "Category name",

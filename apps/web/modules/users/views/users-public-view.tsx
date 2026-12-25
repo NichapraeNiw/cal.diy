@@ -176,15 +176,6 @@ export function UserPage(props: PageProps) {
   const isOrg = !!user?.profile?.organization;
   const serviceGroups = (() => {
     const knownCategories = new Map(serviceCategories.map((category) => [category.id, category]));
-    const grouped = new Map<string, ProfileEventType[]>();
-    for (const type of eventTypes) {
-      const categoryId = type.metadata?.serviceCategoryId;
-      const key = categoryId && knownCategories.has(categoryId) ? categoryId : "__uncategorized__";
-      const list = grouped.get(key) ?? [];
-      list.push(type);
-      grouped.set(key, list);
-    }
-
     const groups: {
       id: string;
       name: string;
@@ -192,30 +183,42 @@ export function UserPage(props: PageProps) {
       icon?: string;
       eventTypes: ProfileEventType[];
     }[] = [];
-    for (const category of serviceCategories) {
-      const categoryEvents = grouped.get(category.id) ?? [];
-      if (categoryEvents.length === 0) continue;
-      groups.push({ ...category, eventTypes: categoryEvents });
+    const groupMap = new Map<string, (typeof groups)[number]>();
+    let hasCategorizedGroup = false;
+
+    // Iterate in the event-types order so category sections and their services follow the admin order.
+    for (const type of eventTypes) {
+      const categoryId = type.metadata?.serviceCategoryId;
+      const matchedCategory = categoryId ? knownCategories.get(categoryId) : undefined;
+      const key = matchedCategory ? matchedCategory.id : "__uncategorized__";
+      let group = groupMap.get(key);
+      if (!group) {
+        if (matchedCategory) {
+          group = { ...matchedCategory, eventTypes: [] };
+          hasCategorizedGroup = true;
+        } else {
+          group = {
+            id: "__uncategorized__",
+            name: "",
+            description: "",
+            icon: "📅",
+            eventTypes: [],
+          };
+        }
+        groupMap.set(key, group);
+        groups.push(group);
+      }
+      group.eventTypes.push(type);
     }
 
-    const uncategorized = grouped.get("__uncategorized__") ?? [];
-    if (uncategorized.length > 0) {
-      if (groups.length === 0) {
-        groups.push({
-          id: "__default__",
-          name: t("profile_services"),
-          description: t("profile_services_description"),
-          icon: "📅",
-          eventTypes: uncategorized,
-        });
+    const uncategorizedGroup = groupMap.get("__uncategorized__");
+    if (uncategorizedGroup) {
+      if (hasCategorizedGroup) {
+        uncategorizedGroup.name = t("other_services");
+        uncategorizedGroup.description = t("other_services_description");
       } else {
-        groups.push({
-          id: "__uncategorized__",
-          name: t("other_services"),
-          description: t("other_services_description"),
-          icon: "📅",
-          eventTypes: uncategorized,
-        });
+        uncategorizedGroup.name = t("profile_services");
+        uncategorizedGroup.description = t("profile_services_description");
       }
     }
     return groups;

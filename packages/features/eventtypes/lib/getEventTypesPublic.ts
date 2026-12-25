@@ -68,7 +68,7 @@ const getEventTypesWithHiddenFromDB = async (userId: number) => {
           WHERE "u1"."id" = ${userId} AND "uet1"."A" IS NOT NULL
       )
     ) data
-    ORDER BY data."position" DESC, data."id" ASC`;
+    ORDER BY data."position" DESC, data."id" DESC`;
 
   // map and filter metadata, exclude eventType entirely when faulty metadata is found.
   // report error to exception so we don't lose the error.
