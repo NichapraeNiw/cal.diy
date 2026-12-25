@@ -292,6 +292,7 @@ async function handler(input: CancelBookingInput, dependencies?: Dependencies) {
       metadata: bookingToDelete.metadata,
       eventPrice: bookingToDelete.eventType?.price,
       currency: bookingToDelete.eventType?.currency,
+      eventTitle: bookingToDelete.eventType?.title,
     }),
     ownerMetadata: bookingToDelete.user?.metadata,
     platformClientId,

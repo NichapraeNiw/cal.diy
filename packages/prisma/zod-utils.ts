@@ -166,6 +166,7 @@ export type ServiceCategory = z.infer<typeof serviceCategorySchema>;
 export const emailTemplateDetailsSchema = z.object({
   showEventTitle: z.boolean().optional(),
   showSubcategory: z.boolean().optional(),
+  showClient: z.boolean().optional(),
   showDateTime: z.boolean().optional(),
   showPrice: z.boolean().optional(),
   showLocation: z.boolean().optional(),
@@ -185,6 +186,7 @@ export const emailTemplateSchema = z.object({
   showTitle: z.boolean().optional(),
   showEventTitle: z.boolean().optional(),
   showSubcategory: z.boolean().optional(),
+  showClient: z.boolean().optional(),
   showDateTime: z.boolean().optional(),
   showPrice: z.boolean().optional(),
   showLocation: z.boolean().optional(),

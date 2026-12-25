@@ -37,6 +37,7 @@ export const BaseScheduledEmail = (
   const customDetails = {
     showEventTitle: customTemplate?.details?.showEventTitle ?? true,
     showSubcategory: customTemplate?.details?.showSubcategory ?? true,
+    showClient: customTemplate?.details?.showClient ?? true,
     showDateTime: customTemplate?.details?.showDateTime ?? true,
     showPrice: customTemplate?.details?.showPrice ?? true,
     showLocation: customTemplate?.details?.showLocation ?? false,
@@ -44,7 +45,9 @@ export const BaseScheduledEmail = (
     showWho: customTemplate?.details?.showWho ?? false,
   };
   const templateData = props.calEvent.emailTemplateData;
+  const serviceTitle = templateData?.serviceTitle || props.calEvent.title;
   const subcategoryName = templateData?.subcategoryName;
+  const clientName = props.calEvent.attendees[0]?.name || props.calEvent.attendees[0]?.email;
   const price =
     typeof templateData?.price === "number" && templateData.price > 0
       ? formatPrice(templateData.price, templateData.currency ?? undefined, locale)
@@ -161,9 +164,12 @@ export const BaseScheduledEmail = (
           {customDetails.showEventTitle && (
             <Info
               label={t("service")}
-              description={`${props.calEvent.title}${subcategoryName ? `\n${subcategoryName}` : ""}`}
+              description={`${serviceTitle}${subcategoryName ? `\n${subcategoryName}` : ""}`}
               withSpacer
             />
+          )}
+          {customDetails.showClient && clientName && (
+            <Info label={t("client")} description={clientName} withSpacer />
           )}
           {customDetails.showPrice && price && <Info label={t("price")} description={price} withSpacer />}
           {customDetails.showDateTime && (

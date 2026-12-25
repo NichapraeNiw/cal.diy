@@ -510,6 +510,7 @@ export default function Success(props: PageProps) {
     metadata: parsedBookingMetadata ?? bookingInfo.metadata,
     eventPrice: typeof eventType.price === "number" ? eventType.price : undefined,
     currency: eventType.currency,
+    eventTitle: eventType.title,
   });
   const displayHeadline = customReceipt?.title || successPageHeadline;
   const displaySubtitle = customReceipt?.subtitle || getTitle();

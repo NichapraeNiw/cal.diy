@@ -43,6 +43,7 @@ type ReceiptKind = (typeof RECEIPT_SECTIONS)[number]["kind"];
 
 const DETAIL_FIELDS = [
   { key: "showEventTitle", labelKey: "receipt_detail_service", defaultValue: true },
+  { key: "showClient", labelKey: "receipt_detail_client", defaultValue: true },
   { key: "showPrice", labelKey: "receipt_detail_price", defaultValue: true },
   { key: "showDateTime", labelKey: "receipt_detail_date_time", defaultValue: true },
   { key: "showDescription", labelKey: "receipt_detail_description", defaultValue: false },

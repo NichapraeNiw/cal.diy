@@ -6,6 +6,7 @@ export type EmailTemplateKind = "confirmation" | "request" | "reschedule" | "can
 export type ResolvedEmailTemplateDetails = {
   showEventTitle: boolean;
   showSubcategory: boolean;
+  showClient: boolean;
   showDateTime: boolean;
   showPrice: boolean;
   showLocation: boolean;
@@ -23,6 +24,7 @@ export type ResolvedEmailTemplate = {
 export const DEFAULT_EMAIL_TEMPLATE_DETAILS: ResolvedEmailTemplateDetails = {
   showEventTitle: true,
   showSubcategory: true,
+  showClient: true,
   showDateTime: true,
   showPrice: true,
   showLocation: false,
@@ -53,6 +55,8 @@ export function resolveEmailTemplate(template?: EmailTemplate | null): ResolvedE
       nestedDetails?.showSubcategory ??
       template.showSubcategory ??
       DEFAULT_EMAIL_TEMPLATE_DETAILS.showSubcategory,
+    showClient:
+      nestedDetails?.showClient ?? template.showClient ?? DEFAULT_EMAIL_TEMPLATE_DETAILS.showClient,
     showDateTime:
       nestedDetails?.showDateTime ?? template.showDateTime ?? DEFAULT_EMAIL_TEMPLATE_DETAILS.showDateTime,
     showPrice: nestedDetails?.showPrice ?? template.showPrice ?? DEFAULT_EMAIL_TEMPLATE_DETAILS.showPrice,
@@ -71,6 +75,7 @@ export function resolveEmailTemplate(template?: EmailTemplate | null): ResolvedE
       template.showEventTitle,
       template.showTitle,
       template.showSubcategory,
+      template.showClient,
       template.showDateTime,
       template.showPrice,
       template.showLocation,

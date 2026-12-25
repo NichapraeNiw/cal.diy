@@ -231,8 +231,9 @@ export interface CalendarEvent {
     category: string; // Translated label like "Routed", "Reassigned", etc.
     details?: string | null; // The detailed reason string
   } | null;
-  /** Data used to render customizable email receipts (selected subcategory, price). */
+  /** Data used to render customizable email receipts (service title, subcategory, price). */
   emailTemplateData?: {
+    serviceTitle?: string | null;
     subcategoryName?: string | null;
     price?: number | null;
     currency?: string | null;
@@ -249,6 +250,7 @@ export interface CalendarEvent {
     details?: {
       showEventTitle?: boolean;
       showSubcategory?: boolean;
+      showClient?: boolean;
       showDateTime?: boolean;
       showPrice?: boolean;
       showLocation?: boolean;

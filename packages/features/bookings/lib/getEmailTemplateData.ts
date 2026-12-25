@@ -1,4 +1,5 @@
 export type EmailTemplateData = {
+  serviceTitle?: string;
   subcategoryName?: string;
   price?: number;
   currency?: string;
@@ -12,15 +13,22 @@ export function getEmailTemplateData({
   metadata,
   eventPrice,
   currency,
+  eventTitle,
 }: {
   metadata?: unknown;
   eventPrice?: number | null;
   currency?: string | null;
+  eventTitle?: string | null;
 }): EmailTemplateData {
   const meta =
     metadata && typeof metadata === "object" && !Array.isArray(metadata)
       ? (metadata as Record<string, unknown>)
       : {};
+
+  const metaEventTitle =
+    typeof meta.eventTitle === "string" && meta.eventTitle.trim() ? meta.eventTitle.trim() : undefined;
+  const serviceTitle =
+    typeof eventTitle === "string" && eventTitle.trim() ? eventTitle.trim() : metaEventTitle;
 
   const subcategoryName =
     typeof meta.serviceOptionName === "string" && meta.serviceOptionName.trim()
@@ -43,6 +51,7 @@ export function getEmailTemplateData({
         : undefined;
 
   return {
+    serviceTitle,
     subcategoryName,
     price,
     currency: currency ?? undefined,

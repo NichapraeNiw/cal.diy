@@ -212,6 +212,8 @@
   "receipt_subtitle_placeholder": "Optional subtitle under the title",
   "receipt_body_placeholder": "Write your custom message...",
   "receipt_detail_service": "Service (title + subcategory)",
+  "receipt_detail_client": "Client",
+  "client": "Client",
   "receipt_detail_event_title": "Event title",
   "receipt_detail_subcategory": "Subcategory",
   "receipt_detail_date_time": "Date and time",

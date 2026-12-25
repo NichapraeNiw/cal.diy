@@ -584,6 +584,7 @@ async function handler(
     metadata: bookingMetadata,
     eventPrice: eventType.price,
     currency: eventType.currency,
+    eventTitle: eventType.title,
   });
 
   const {

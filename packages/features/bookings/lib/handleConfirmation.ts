@@ -114,6 +114,7 @@ export async function handleConfirmation(args: {
         metadata: booking.metadata,
         eventPrice: eventType?.price,
         currency: eventType?.currency,
+        eventTitle: eventType?.title,
       });
       if (booking.userId) {
         const owner = await prisma.user.findUnique({
